@@ -1,7 +1,10 @@
-import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:image_picker/image_picker.dart';
+import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -30,24 +33,24 @@ class TransactionItem {
   });
 
   Map<String, dynamic> toJson() => {
-    'id': id,
-    'type': type,
-    'account': account,
-    'category': category,
-    'amount': amount,
-    'description': description,
-    'date': date.toIso8601String(),
-  };
+        'id': id,
+        'type': type,
+        'account': account,
+        'category': category,
+        'amount': amount,
+        'description': description,
+        'date': date.toIso8601String(),
+      };
 
   factory TransactionItem.fromJson(Map<String, dynamic> json) => TransactionItem(
-    id: json['id'],
-    type: json['type'],
-    account: json['account'],
-    category: json['category'],
-    amount: json['amount'],
-    description: json['description'],
-    date: DateTime.parse(json['date']),
-  );
+        id: json['id'].toString(),
+        type: json['type'] ?? 'Expense',
+        account: json['account'] ?? 'Cash in Hand',
+        category: json['category'] ?? 'Others',
+        amount: (json['amount'] as num?)?.toDouble() ?? 0.0,
+        description: json['description'] ?? '',
+        date: DateTime.tryParse(json['date'] ?? '') ?? DateTime.now(),
+      );
 }
 
 class LoanItem {
@@ -68,41 +71,60 @@ class LoanItem {
   });
 
   Map<String, dynamic> toJson() => {
-    'id': id,
-    'personName': personName,
-    'amount': amount,
-    'type': type,
-    'date': date.toIso8601String(),
-    'isPaid': isPaid,
-  };
+        'id': id,
+        'personName': personName,
+        'amount': amount,
+        'type': type,
+        'date': date.toIso8601String(),
+        'isPaid': isPaid,
+      };
 
   factory LoanItem.fromJson(Map<String, dynamic> json) => LoanItem(
-    id: json['id'],
-    personName: json['personName'],
-    amount: json['amount'],
-    type: json['type'],
-    date: DateTime.parse(json['date']),
-    isPaid: json['isPaid'],
-  );
+        id: json['id'].toString(),
+        personName: json['personName'] ?? '',
+        amount: (json['amount'] as num?)?.toDouble() ?? 0.0,
+        type: json['type'] ?? 'Given',
+        date: DateTime.tryParse(json['date'] ?? '') ?? DateTime.now(),
+        isPaid: json['isPaid'] ?? false,
+      );
 }
 
 class ShoppingItem {
   String name;
   double amount;
   bool isChecked;
-  ShoppingItem({required this.name, this.amount = 0.0, this.isChecked = false});
 
-  Map<String, dynamic> toJson() => {'name': name, 'amount': amount, 'isChecked': isChecked};
-  factory ShoppingItem.fromJson(Map<String, dynamic> json) => ShoppingItem(name: json['name'], amount: json['amount'], isChecked: json['isChecked']);
+  ShoppingItem({
+    required this.name,
+    this.amount = 0.0,
+    this.isChecked = false,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'name': name,
+        'amount': amount,
+        'isChecked': isChecked,
+      };
+
+  factory ShoppingItem.fromJson(Map<String, dynamic> json) => ShoppingItem(
+        name: json['name'] ?? '',
+        amount: (json['amount'] as num?)?.toDouble() ?? 0.0,
+        isChecked: json['isChecked'] ?? false,
+      );
 }
 
 class BudgetModel {
   String category;
   double amount;
+
   BudgetModel({required this.category, required this.amount});
 
   Map<String, dynamic> toJson() => {'category': category, 'amount': amount};
-  factory BudgetModel.fromJson(Map<String, dynamic> json) => BudgetModel(category: json['category'], amount: json['amount']);
+
+  factory BudgetModel.fromJson(Map<String, dynamic> json) => BudgetModel(
+        category: json['category'] ?? 'Others',
+        amount: (json['amount'] as num?)?.toDouble() ?? 0.0,
+      );
 }
 
 class SavingsModel {
@@ -110,10 +132,27 @@ class SavingsModel {
   double targetAmount;
   double currentAmount;
   bool isCompleted;
-  SavingsModel({required this.title, required this.targetAmount, required this.currentAmount, this.isCompleted = false});
 
-  Map<String, dynamic> toJson() => {'title': title, 'targetAmount': targetAmount, 'currentAmount': currentAmount, 'isCompleted': isCompleted};
-  factory SavingsModel.fromJson(Map<String, dynamic> json) => SavingsModel(title: json['title'], targetAmount: json['targetAmount'], currentAmount: json['currentAmount'], isCompleted: json['isCompleted']);
+  SavingsModel({
+    required this.title,
+    required this.targetAmount,
+    required this.currentAmount,
+    this.isCompleted = false,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'title': title,
+        'targetAmount': targetAmount,
+        'currentAmount': currentAmount,
+        'isCompleted': isCompleted,
+      };
+
+  factory SavingsModel.fromJson(Map<String, dynamic> json) => SavingsModel(
+        title: json['title'] ?? '',
+        targetAmount: (json['targetAmount'] as num?)?.toDouble() ?? 0.0,
+        currentAmount: (json['currentAmount'] as num?)?.toDouble() ?? 0.0,
+        isCompleted: json['isCompleted'] ?? false,
+      );
 }
 
 class AccountModel {
@@ -129,28 +168,68 @@ class AccountModel {
     this.isDefault = false,
   });
 
-  Map<String, dynamic> toJson() => {'name': name, 'type': type, 'details': details, 'isDefault': isDefault};
-  factory AccountModel.fromJson(Map<String, dynamic> json) => AccountModel(name: json['name'], type: json['type'], details: json['details'], isDefault: json['isDefault']);
+  Map<String, dynamic> toJson() => {
+        'name': name,
+        'type': type,
+        'details': details,
+        'isDefault': isDefault,
+      };
+
+  factory AccountModel.fromJson(Map<String, dynamic> json) => AccountModel(
+        name: json['name'] ?? '',
+        type: json['type'] ?? 'Cash',
+        details: json['details'] ?? '',
+        isDefault: json['isDefault'] ?? false,
+      );
 }
 
 class RepeatedTransactionModel {
   String title;
   double amount;
   String frequency;
-  RepeatedTransactionModel({required this.title, required this.amount, required this.frequency});
 
-  Map<String, dynamic> toJson() => {'title': title, 'amount': amount, 'frequency': frequency};
-  factory RepeatedTransactionModel.fromJson(Map<String, dynamic> json) => RepeatedTransactionModel(title: json['title'], amount: json['amount'], frequency: json['frequency']);
+  RepeatedTransactionModel({
+    required this.title,
+    required this.amount,
+    required this.frequency,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'title': title,
+        'amount': amount,
+        'frequency': frequency,
+      };
+
+  factory RepeatedTransactionModel.fromJson(Map<String, dynamic> json) =>
+      RepeatedTransactionModel(
+        title: json['title'] ?? '',
+        amount: (json['amount'] as num?)?.toDouble() ?? 0.0,
+        frequency: json['frequency'] ?? '1',
+      );
 }
 
 class ReminderModel {
   String title;
   double amount;
   String dueDate;
-  ReminderModel({required this.title, required this.amount, required this.dueDate});
 
-  Map<String, dynamic> toJson() => {'title': title, 'amount': amount, 'dueDate': dueDate};
-  factory ReminderModel.fromJson(Map<String, dynamic> json) => ReminderModel(title: json['title'], amount: json['amount'], dueDate: json['dueDate']);
+  ReminderModel({
+    required this.title,
+    required this.amount,
+    required this.dueDate,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'title': title,
+        'amount': amount,
+        'dueDate': dueDate,
+      };
+
+  factory ReminderModel.fromJson(Map<String, dynamic> json) => ReminderModel(
+        title: json['title'] ?? '',
+        amount: (json['amount'] as num?)?.toDouble() ?? 0.0,
+        dueDate: json['dueDate'] ?? '1',
+      );
 }
 
 // ----------------- State Management with Persistent Storage -----------------
@@ -158,7 +237,7 @@ class AppSettingsNotifier extends ChangeNotifier {
   late SharedPreferences _prefs;
 
   ThemeMode _themeMode = ThemeMode.dark;
-  String _language = 'English'; 
+  String _language = 'English';
   String currency = '৳';
   String timeFilter = 'This Month';
   String appPin = '1234';
@@ -183,9 +262,7 @@ class AppSettingsNotifier extends ChangeNotifier {
 
   final Map<String, bool> _hiddenStatusMap = {};
 
-  bool isHidden(String key) {
-    return _hiddenStatusMap[key] ?? true; 
-  }
+  bool isHidden(String key) => _hiddenStatusMap[key] ?? true;
 
   void toggleHide(String key) {
     _hiddenStatusMap[key] = !isHidden(key);
@@ -198,8 +275,14 @@ class AppSettingsNotifier extends ChangeNotifier {
   DateTime? customStartDate;
   DateTime? customEndDate;
 
-  List<String> categories = ['Grocery', 'Others', 'Salary', 'Tea & Snacks', 'Transport'];
-  
+  List<String> categories = [
+    'Grocery',
+    'Others',
+    'Salary',
+    'Tea & Snacks',
+    'Transport',
+  ];
+
   List<AccountModel> accounts = [
     AccountModel(name: 'Bikash', type: 'Mobile Banking', details: '018xxxxxxxx', isDefault: false),
     AccountModel(name: 'Cash in Hand', type: 'Cash', details: 'Main pocket cash', isDefault: true),
@@ -254,26 +337,33 @@ class AppSettingsNotifier extends ChangeNotifier {
   ];
 
   List<SavingsModel> savingsList = [
-    SavingsModel(title: 'Arufa Savings', targetAmount: 500000, currentAmount: 25000)
+    SavingsModel(title: 'Arufa Savings', targetAmount: 500000, currentAmount: 25000),
   ];
 
   List<RepeatedTransactionModel> repeatedTransactions = [
-    RepeatedTransactionModel(title: 'House Rent', amount: 8000, frequency: '1st of every month'),
-    RepeatedTransactionModel(title: 'WiFi Bill', amount: 1000, frequency: '10th of every month'),
+    RepeatedTransactionModel(title: 'House Rent', amount: 8000, frequency: '1'),
+    RepeatedTransactionModel(title: 'WiFi Bill', amount: 1000, frequency: '10'),
   ];
 
   List<ReminderModel> reminders = [
-    ReminderModel(title: 'Electricity Bill', amount: 1200, dueDate: '15th of every month'),
+    ReminderModel(title: 'Electricity Bill', amount: 1200, dueDate: '15'),
   ];
 
   Future<void> initPrefs() async {
     _prefs = await SharedPreferences.getInstance();
     appPin = _prefs.getString('appPin') ?? '1234';
-    _language = _prefs.getString('language') ?? 'English'; 
+    _language = _prefs.getString('language') ?? 'English';
+    currency = _prefs.getString('currency') ?? '৳';
+    monthlyBudget = _prefs.getDouble('monthlyBudget') ?? 15000.0;
+
     String themeStr = _prefs.getString('themeMode') ?? 'dark';
-    if (themeStr == 'light') _themeMode = ThemeMode.light;
-    else if (themeStr == 'system') _themeMode = ThemeMode.system;
-    else _themeMode = ThemeMode.dark;
+    if (themeStr == 'light') {
+      _themeMode = ThemeMode.light;
+    } else if (themeStr == 'system') {
+      _themeMode = ThemeMode.system;
+    } else {
+      _themeMode = ThemeMode.dark;
+    }
 
     profileName = _prefs.getString('profileName') ?? 'Md. Alamgir Hossain';
     profileEmail = _prefs.getString('profileEmail') ?? 'alamgir@email.com';
@@ -281,19 +371,113 @@ class AppSettingsNotifier extends ChangeNotifier {
     profileBirthDate = _prefs.getString('profileBirthDate') ?? '01-01-1995';
     profileMobile = _prefs.getString('profileMobile') ?? '018xxxxxxxx';
     profileImagePath = _prefs.getString('profileImagePath') ?? '';
+
+    useFaceLock = _prefs.getBool('useFaceLock') ?? false;
+    useFingerprint = _prefs.getBool('useFingerprint') ?? false;
+    useNoneLock = _prefs.getBool('useNoneLock') ?? false;
+    usePatternLock = _prefs.getBool('usePatternLock') ?? false;
+    usePinLock = _prefs.getBool('usePinLock') ?? true;
+
+    dailyReminder = _prefs.getBool('dailyReminder') ?? true;
+    budgetAlert = _prefs.getBool('budgetAlert') ?? true;
+    loanAlert = _prefs.getBool('loanAlert') ?? true;
+    notificationSound = _prefs.getString('notificationSound') ?? 'Default';
+
+    final savedCats = _prefs.getStringList('categories');
+    if (savedCats != null && savedCats.isNotEmpty) {
+      categories = savedCats;
+    }
+
+    final txnJson = _prefs.getString('transactions');
+    if (txnJson != null) {
+      final decoded = jsonDecode(txnJson) as List<dynamic>;
+      transactions = decoded.map((e) => TransactionItem.fromJson(e)).toList();
+    }
+
+    final loanJson = _prefs.getString('loans');
+    if (loanJson != null) {
+      final decoded = jsonDecode(loanJson) as List<dynamic>;
+      loans = decoded.map((e) => LoanItem.fromJson(e)).toList();
+    }
+
+    final accJson = _prefs.getString('accounts');
+    if (accJson != null) {
+      final decoded = jsonDecode(accJson) as List<dynamic>;
+      final loaded = decoded.map((e) => AccountModel.fromJson(e)).toList();
+      if (loaded.isNotEmpty) accounts = loaded;
+    }
+
+    final budgetJson = _prefs.getString('budgets');
+    if (budgetJson != null) {
+      final decoded = jsonDecode(budgetJson) as List<dynamic>;
+      budgets = decoded.map((e) => BudgetModel.fromJson(e)).toList();
+    }
+
+    final savingsJson = _prefs.getString('savingsList');
+    if (savingsJson != null) {
+      final decoded = jsonDecode(savingsJson) as List<dynamic>;
+      savingsList = decoded.map((e) => SavingsModel.fromJson(e)).toList();
+    }
+
+    final shoppingJson = _prefs.getString('shoppingList');
+    if (shoppingJson != null) {
+      final decoded = jsonDecode(shoppingJson) as List<dynamic>;
+      shoppingList = decoded.map((e) => ShoppingItem.fromJson(e)).toList();
+    }
+
+    final repeatedJson = _prefs.getString('repeatedTransactions');
+    if (repeatedJson != null) {
+      final decoded = jsonDecode(repeatedJson) as List<dynamic>;
+      repeatedTransactions = decoded.map((e) => RepeatedTransactionModel.fromJson(e)).toList();
+    }
+
+    final reminderJson = _prefs.getString('reminders');
+    if (reminderJson != null) {
+      final decoded = jsonDecode(reminderJson) as List<dynamic>;
+      reminders = decoded.map((e) => ReminderModel.fromJson(e)).toList();
+    }
+
     notifyListeners();
   }
 
   Future<void> _saveToPrefs() async {
     await _prefs.setString('appPin', appPin);
     await _prefs.setString('language', _language);
-    await _prefs.setString('themeMode', _themeMode == ThemeMode.light ? 'light' : (_themeMode == ThemeMode.system ? 'system' : 'dark'));
+    await _prefs.setString('currency', currency);
+    await _prefs.setDouble('monthlyBudget', monthlyBudget);
+    await _prefs.setString(
+      'themeMode',
+      _themeMode == ThemeMode.light
+          ? 'light'
+          : (_themeMode == ThemeMode.system ? 'system' : 'dark'),
+    );
     await _prefs.setString('profileName', profileName);
     await _prefs.setString('profileEmail', profileEmail);
     await _prefs.setString('profileGender', profileGender);
     await _prefs.setString('profileBirthDate', profileBirthDate);
     await _prefs.setString('profileMobile', profileMobile);
     await _prefs.setString('profileImagePath', profileImagePath);
+
+    await _prefs.setBool('useFaceLock', useFaceLock);
+    await _prefs.setBool('useFingerprint', useFingerprint);
+    await _prefs.setBool('useNoneLock', useNoneLock);
+    await _prefs.setBool('usePatternLock', usePatternLock);
+    await _prefs.setBool('usePinLock', usePinLock);
+
+    await _prefs.setBool('dailyReminder', dailyReminder);
+    await _prefs.setBool('budgetAlert', budgetAlert);
+    await _prefs.setBool('loanAlert', loanAlert);
+    await _prefs.setString('notificationSound', notificationSound);
+
+    await _prefs.setStringList('categories', categories);
+    await _prefs.setString('transactions', jsonEncode(transactions.map((e) => e.toJson()).toList()));
+    await _prefs.setString('loans', jsonEncode(loans.map((e) => e.toJson()).toList()));
+    await _prefs.setString('accounts', jsonEncode(accounts.map((e) => e.toJson()).toList()));
+    await _prefs.setString('budgets', jsonEncode(budgets.map((e) => e.toJson()).toList()));
+    await _prefs.setString('savingsList', jsonEncode(savingsList.map((e) => e.toJson()).toList()));
+    await _prefs.setString('shoppingList', jsonEncode(shoppingList.map((e) => e.toJson()).toList()));
+    await _prefs.setString('repeatedTransactions', jsonEncode(repeatedTransactions.map((e) => e.toJson()).toList()));
+    await _prefs.setString('reminders', jsonEncode(reminders.map((e) => e.toJson()).toList()));
   }
 
   ThemeMode get themeMode => _themeMode;
@@ -302,19 +486,28 @@ class AppSettingsNotifier extends ChangeNotifier {
   String localizeNumber(dynamic number) {
     String str = number.toString();
     if (_language != 'Bangla') return str;
-    const EnglishDigits = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
-    const BanglaDigits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
-    for (int i = 0; i < EnglishDigits.length; i++) {
-      str = str.replaceAll(EnglishDigits[i], BanglaDigits[i]);
+    const englishDigits = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
+    const banglaDigits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+    for (int i = 0; i < englishDigits.length; i++) {
+      str = str.replaceAll(englishDigits[i], banglaDigits[i]);
     }
     return str;
   }
 
   String getLocalizedMonth(int monthIndex) {
-    List<String> engMonths = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-    List<String> banMonths = ['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'];
-    List<String> arbMonths = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
-    
+    const engMonths = [
+      'January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December'
+    ];
+    const banMonths = [
+      'জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন',
+      'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'
+    ];
+    const arbMonths = [
+      'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+      'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'
+    ];
+
     if (monthIndex < 1 || monthIndex > 12) return engMonths[0];
     if (_language == 'Bangla') return banMonths[monthIndex - 1];
     if (_language == 'Arabic') return arbMonths[monthIndex - 1];
@@ -501,9 +694,9 @@ class AppSettingsNotifier extends ChangeNotifier {
         case 'Tea & Snacks': return 'شاي ووجبات خفيفة';
         case 'Transport': return 'مواصلات';
         case 'Food & Hotel': return 'طعام وفنادق';
-        case 'Bikash': return 'بیکاش';
+        case 'Bikash': return 'بيكاش';
         case 'Cash in Hand': return 'نقداً في اليد';
-        case 'Dutch-Bangla Bank': return 'بنك دتش بنگلا';
+        case 'Dutch-Bangla Bank': return 'بنك دتش بنغلا';
         case 'Nagad': return 'نقد';
         case 'UCB Bank': return 'بنك UCB';
         case 'Mobile Banking': return 'خدمات مصرفية عبر الهاتف المحمول';
@@ -645,6 +838,7 @@ class AppSettingsNotifier extends ChangeNotifier {
 
   void setCurrency(String newCurrency) {
     currency = newCurrency;
+    _saveToPrefs();
     notifyListeners();
   }
 
@@ -654,7 +848,14 @@ class AppSettingsNotifier extends ChangeNotifier {
     notifyListeners();
   }
 
-  void updateProfile({required String name, required String email, required String gender, required String birthDate, required String mobile, String? imagePath}) {
+  void updateProfile({
+    required String name,
+    required String email,
+    required String gender,
+    required String birthDate,
+    required String mobile,
+    String? imagePath,
+  }) {
     profileName = name;
     profileEmail = email;
     profileGender = gender;
@@ -665,12 +866,19 @@ class AppSettingsNotifier extends ChangeNotifier {
     notifyListeners();
   }
 
-  void updateSecurityToggles({required bool face, required bool fingerprint, required bool none, required bool pattern, required bool pin}) {
+  void updateSecurityToggles({
+    required bool face,
+    required bool fingerprint,
+    required bool none,
+    required bool pattern,
+    required bool pin,
+  }) {
     useFaceLock = face;
     useFingerprint = fingerprint;
     useNoneLock = none;
     usePatternLock = pattern;
     usePinLock = pin;
+    _saveToPrefs();
     notifyListeners();
   }
 
@@ -678,26 +886,35 @@ class AppSettingsNotifier extends ChangeNotifier {
     if (key == 'daily') dailyReminder = val;
     if (key == 'budget') budgetAlert = val;
     if (key == 'loan') loanAlert = val;
+    _saveToPrefs();
     notifyListeners();
   }
 
   void setNotificationSound(String sound) {
     notificationSound = sound;
+    _saveToPrefs();
     notifyListeners();
   }
 
+  // ---- Transactions (ID safe) ----
   void addTransaction(TransactionItem txn) {
     transactions.insert(0, txn);
+    _saveToPrefs();
     notifyListeners();
   }
 
-  void updateTransaction(int index, TransactionItem txn) {
-    transactions[index] = txn;
-    notifyListeners();
+  void updateTransactionById(String id, TransactionItem updatedTxn) {
+    final idx = transactions.indexWhere((t) => t.id == id);
+    if (idx != -1) {
+      transactions[idx] = updatedTxn;
+      _saveToPrefs();
+      notifyListeners();
+    }
   }
 
-  void removeTransaction(int index) {
-    transactions.removeAt(index);
+  void removeTransactionById(String id) {
+    transactions.removeWhere((t) => t.id == id);
+    _saveToPrefs();
     notifyListeners();
   }
 
@@ -715,20 +932,27 @@ class AppSettingsNotifier extends ChangeNotifier {
     return balance;
   }
 
+  // ---- Loans (ID safe) ----
   void addLoan(LoanItem loan) {
     loans.insert(0, loan);
+    _saveToPrefs();
     notifyListeners();
   }
 
-  void updateLoan(int index, String personName, double amount, String type) {
-    loans[index].personName = personName;
-    loans[index].amount = amount;
-    loans[index].type = type;
-    notifyListeners();
+  void updateLoanById(String id, String personName, double amount, String type) {
+    final idx = loans.indexWhere((l) => l.id == id);
+    if (idx != -1) {
+      loans[idx].personName = personName;
+      loans[idx].amount = amount;
+      loans[idx].type = type;
+      _saveToPrefs();
+      notifyListeners();
+    }
   }
 
-  void removeLoan(int index) {
-    loans.removeAt(index);
+  void removeLoanById(String id) {
+    loans.removeWhere((l) => l.id == id);
+    _saveToPrefs();
     notifyListeners();
   }
 
@@ -736,6 +960,7 @@ class AppSettingsNotifier extends ChangeNotifier {
     for (var loan in loans) {
       if (loan.id == id) {
         loan.isPaid = !loan.isPaid;
+        _saveToPrefs();
         notifyListeners();
         break;
       }
@@ -748,14 +973,15 @@ class AppSettingsNotifier extends ChangeNotifier {
     } else if (criteria.contains('Old-New')) {
       loans.sort((a, b) => a.date.compareTo(b.date));
     } else if (criteria.contains('A-Z')) {
-      loans.sort((a, b) => a.personName.compareTo(b.personName));
+      loans.sort((a, b) => a.personName.toLowerCase().compareTo(b.personName.toLowerCase()));
     } else if (criteria.contains('Z-A')) {
-      loans.sort((a, b) => b.personName.compareTo(a.personName));
+      loans.sort((a, b) => b.personName.toLowerCase().compareTo(a.personName.toLowerCase()));
     } else if (criteria.contains('Large-Small')) {
       loans.sort((a, b) => b.amount.compareTo(a.amount));
     } else if (criteria.contains('Small-Large')) {
       loans.sort((a, b) => a.amount.compareTo(b.amount));
     }
+    _saveToPrefs();
     notifyListeners();
   }
 
@@ -765,14 +991,109 @@ class AppSettingsNotifier extends ChangeNotifier {
     } else if (criteria.contains('Old-New')) {
       transactions.sort((a, b) => a.date.compareTo(b.date));
     } else if (criteria.contains('A-Z')) {
-      transactions.sort((a, b) => a.category.compareTo(b.category));
+      transactions.sort((a, b) => a.category.toLowerCase().compareTo(b.category.toLowerCase()));
     } else if (criteria.contains('Z-A')) {
-      transactions.sort((a, b) => b.category.compareTo(a.category));
-    } else if (criteria.contains('Number Large-Small')) {
+      transactions.sort((a, b) => b.category.toLowerCase().compareTo(a.category.toLowerCase()));
+    } else if (criteria.contains('Large-Small')) {
       transactions.sort((a, b) => b.amount.compareTo(a.amount));
-    } else if (criteria.contains('Number Small-Large')) {
+    } else if (criteria.contains('Small-Large')) {
       transactions.sort((a, b) => a.amount.compareTo(b.amount));
     }
+    _saveToPrefs();
+    notifyListeners();
+  }
+
+  void sortAccounts(String criteria) {
+    if (criteria.contains('A-Z')) {
+      accounts.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    } else if (criteria.contains('Z-A')) {
+      accounts.sort((a, b) => b.name.toLowerCase().compareTo(a.name.toLowerCase()));
+    } else if (criteria.contains('Large-Small')) {
+      accounts.sort((a, b) => getAccountBalance(b.name).compareTo(getAccountBalance(a.name)));
+    } else if (criteria.contains('Small-Large')) {
+      accounts.sort((a, b) => getAccountBalance(a.name).compareTo(getAccountBalance(b.name)));
+    }
+    _saveToPrefs();
+    notifyListeners();
+  }
+
+  void sortBudgets(String criteria) {
+    if (criteria.contains('A-Z')) {
+      budgets.sort((a, b) => a.category.toLowerCase().compareTo(b.category.toLowerCase()));
+    } else if (criteria.contains('Z-A')) {
+      budgets.sort((a, b) => b.category.toLowerCase().compareTo(a.category.toLowerCase()));
+    } else if (criteria.contains('Large-Small')) {
+      budgets.sort((a, b) => b.amount.compareTo(a.amount));
+    } else if (criteria.contains('Small-Large')) {
+      budgets.sort((a, b) => a.amount.compareTo(b.amount));
+    }
+    _saveToPrefs();
+    notifyListeners();
+  }
+
+  void sortCategories(String criteria) {
+    if (criteria.contains('A-Z')) {
+      categories.sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    } else if (criteria.contains('Z-A')) {
+      categories.sort((a, b) => b.toLowerCase().compareTo(a.toLowerCase()));
+    }
+    _saveToPrefs();
+    notifyListeners();
+  }
+
+  void sortShopping(String criteria) {
+    if (criteria.contains('A-Z')) {
+      shoppingList.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    } else if (criteria.contains('Z-A')) {
+      shoppingList.sort((a, b) => b.name.toLowerCase().compareTo(a.name.toLowerCase()));
+    } else if (criteria.contains('Large-Small')) {
+      shoppingList.sort((a, b) => b.amount.compareTo(a.amount));
+    } else if (criteria.contains('Small-Large')) {
+      shoppingList.sort((a, b) => a.amount.compareTo(b.amount));
+    }
+    _saveToPrefs();
+    notifyListeners();
+  }
+
+  void sortReminders(String criteria) {
+    if (criteria.contains('A-Z')) {
+      reminders.sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+    } else if (criteria.contains('Z-A')) {
+      reminders.sort((a, b) => b.title.toLowerCase().compareTo(a.title.toLowerCase()));
+    } else if (criteria.contains('Large-Small')) {
+      reminders.sort((a, b) => b.amount.compareTo(a.amount));
+    } else if (criteria.contains('Small-Large')) {
+      reminders.sort((a, b) => a.amount.compareTo(b.amount));
+    }
+    _saveToPrefs();
+    notifyListeners();
+  }
+
+  void sortRepeated(String criteria) {
+    if (criteria.contains('A-Z')) {
+      repeatedTransactions.sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+    } else if (criteria.contains('Z-A')) {
+      repeatedTransactions.sort((a, b) => b.title.toLowerCase().compareTo(a.title.toLowerCase()));
+    } else if (criteria.contains('Large-Small')) {
+      repeatedTransactions.sort((a, b) => b.amount.compareTo(a.amount));
+    } else if (criteria.contains('Small-Large')) {
+      repeatedTransactions.sort((a, b) => a.amount.compareTo(b.amount));
+    }
+    _saveToPrefs();
+    notifyListeners();
+  }
+
+  void sortSavings(String criteria) {
+    if (criteria.contains('A-Z')) {
+      savingsList.sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+    } else if (criteria.contains('Z-A')) {
+      savingsList.sort((a, b) => b.title.toLowerCase().compareTo(a.title.toLowerCase()));
+    } else if (criteria.contains('Large-Small')) {
+      savingsList.sort((a, b) => b.targetAmount.compareTo(a.targetAmount));
+    } else if (criteria.contains('Small-Large')) {
+      savingsList.sort((a, b) => a.targetAmount.compareTo(b.targetAmount));
+    }
+    _saveToPrefs();
     notifyListeners();
   }
 
@@ -780,7 +1101,7 @@ class AppSettingsNotifier extends ChangeNotifier {
     return transactions.where((txn) {
       if (timeFilter == 'Custom Range' && customStartDate != null && customEndDate != null) {
         return txn.date.isAfter(customStartDate!.subtract(const Duration(days: 1))) &&
-               txn.date.isBefore(customEndDate!.add(const Duration(days: 1)));
+            txn.date.isBefore(customEndDate!.add(const Duration(days: 1)));
       } else if (timeFilter == 'Custom Years') {
         return txn.date.year == selectedYear;
       } else if (timeFilter == 'Custom Months') {
@@ -832,9 +1153,7 @@ class AppSettingsNotifier extends ChangeNotifier {
     return total;
   }
 
-  double getNetBalance() {
-    return getTotalGiven() - getTotalTaken();
-  }
+  double getNetBalance() => getTotalGiven() - getTotalTaken();
 
   void addAccount(String name, String type, String details) {
     if (name.isNotEmpty) {
@@ -844,16 +1163,22 @@ class AppSettingsNotifier extends ChangeNotifier {
         details: details.isEmpty ? (type == 'Cash' ? 'Hand Cash' : 'N/A') : details,
         isDefault: accounts.isEmpty,
       ));
-      accounts.sort((a, b) => a.name.compareTo(b.name));
+      _saveToPrefs();
       notifyListeners();
     }
   }
 
   void updateAccount(int index, String name, String type, String details) {
+    final oldName = accounts[index].name;
     accounts[index].name = name;
     accounts[index].type = type;
     accounts[index].details = details;
-    accounts.sort((a, b) => a.name.compareTo(b.name));
+    for (var txn in transactions) {
+      if (txn.account == oldName) {
+        txn.account = name;
+      }
+    }
+    _saveToPrefs();
     notifyListeners();
   }
 
@@ -861,6 +1186,7 @@ class AppSettingsNotifier extends ChangeNotifier {
     for (int i = 0; i < accounts.length; i++) {
       accounts[i].isDefault = (i == index);
     }
+    _saveToPrefs();
     notifyListeners();
   }
 
@@ -878,7 +1204,7 @@ class AppSettingsNotifier extends ChangeNotifier {
           txn.account = defaultAccName;
         }
       }
-      accounts.sort((a, b) => a.name.compareTo(b.name));
+      _saveToPrefs();
       notifyListeners();
       return true;
     }
@@ -887,43 +1213,45 @@ class AppSettingsNotifier extends ChangeNotifier {
 
   void addBudget(String category, double amount) {
     budgets.add(BudgetModel(category: category, amount: amount));
-    budgets.sort((a, b) => a.category.compareTo(b.category));
+    _saveToPrefs();
     notifyListeners();
   }
 
   void updateBudget(int index, String category, double amount) {
     budgets[index] = BudgetModel(category: category, amount: amount);
-    budgets.sort((a, b) => a.category.compareTo(b.category));
+    _saveToPrefs();
     notifyListeners();
   }
 
   void removeBudget(int index) {
     budgets.removeAt(index);
+    _saveToPrefs();
     notifyListeners();
   }
 
   void addSavings(String title, double target) {
     savingsList.add(SavingsModel(title: title, targetAmount: target, currentAmount: 0));
-    savingsList.sort((a, b) => a.title.compareTo(b.title));
+    _saveToPrefs();
     notifyListeners();
   }
 
   void updateSavings(int index, String title, double targetAmount) {
     savingsList[index].title = title;
     savingsList[index].targetAmount = targetAmount;
-    savingsList.sort((a, b) => a.title.compareTo(b.title));
+    _saveToPrefs();
     notifyListeners();
   }
 
   void removeSavings(int index) {
     savingsList.removeAt(index);
+    _saveToPrefs();
     notifyListeners();
   }
 
   void addCategory(String cat) {
     if (cat.isNotEmpty && !categories.contains(cat)) {
       categories.add(cat);
-      categories.sort();
+      _saveToPrefs();
       notifyListeners();
     }
   }
@@ -931,7 +1259,7 @@ class AppSettingsNotifier extends ChangeNotifier {
   void updateCategory(int index, String newCat) {
     if (newCat.isNotEmpty) {
       categories[index] = newCat;
-      categories.sort();
+      _saveToPrefs();
       notifyListeners();
     }
   }
@@ -939,6 +1267,7 @@ class AppSettingsNotifier extends ChangeNotifier {
   void removeCategory(int index) {
     if (categories.length > 1) {
       categories.removeAt(index);
+      _saveToPrefs();
       notifyListeners();
     }
   }
@@ -946,26 +1275,27 @@ class AppSettingsNotifier extends ChangeNotifier {
   void addRepeatedTransaction(String title, double amount, String frequency) {
     if (title.isNotEmpty) {
       repeatedTransactions.add(RepeatedTransactionModel(title: title, amount: amount, frequency: frequency));
-      repeatedTransactions.sort((a, b) => a.title.compareTo(b.title));
+      _saveToPrefs();
       notifyListeners();
     }
   }
 
   void updateRepeatedTransaction(int index, String title, double amount, String frequency) {
     repeatedTransactions[index] = RepeatedTransactionModel(title: title, amount: amount, frequency: frequency);
-    repeatedTransactions.sort((a, b) => a.title.compareTo(b.title));
+    _saveToPrefs();
     notifyListeners();
   }
 
   void removeRepeatedTransaction(int index) {
     repeatedTransactions.removeAt(index);
+    _saveToPrefs();
     notifyListeners();
   }
 
   void addShoppingItem(String name, double amount) {
     if (name.isNotEmpty) {
       shoppingList.add(ShoppingItem(name: name, amount: amount));
-      shoppingList.sort((a, b) => a.name.compareTo(b.name));
+      _saveToPrefs();
       notifyListeners();
     }
   }
@@ -974,13 +1304,14 @@ class AppSettingsNotifier extends ChangeNotifier {
     if (name.isNotEmpty) {
       shoppingList[index].name = name;
       shoppingList[index].amount = amount;
-      shoppingList.sort((a, b) => a.name.compareTo(b.name));
+      _saveToPrefs();
       notifyListeners();
     }
   }
 
   void removeShoppingItem(int index) {
     shoppingList.removeAt(index);
+    _saveToPrefs();
     notifyListeners();
   }
 
@@ -988,35 +1319,40 @@ class AppSettingsNotifier extends ChangeNotifier {
     shoppingList[index].isChecked = !shoppingList[index].isChecked;
     if (shoppingList[index].isChecked && shoppingList[index].amount > 0) {
       String defaultAcc = accounts.firstWhere((acc) => acc.isDefault, orElse: () => accounts[0]).name;
-      transactions.insert(0, TransactionItem(
-        id: DateTime.now().toString(),
-        type: 'Expense',
-        account: defaultAcc,
-        category: categories.first,
-        amount: shoppingList[index].amount,
-        description: 'Shopping: ${shoppingList[index].name}',
-        date: DateTime.now(),
-      ));
+      transactions.insert(
+        0,
+        TransactionItem(
+          id: DateTime.now().millisecondsSinceEpoch.toString(),
+          type: 'Expense',
+          account: defaultAcc,
+          category: categories.contains('Grocery') ? 'Grocery' : categories.first,
+          amount: shoppingList[index].amount,
+          description: 'Shopping: ${shoppingList[index].name}',
+          date: DateTime.now(),
+        ),
+      );
     }
+    _saveToPrefs();
     notifyListeners();
   }
 
   void addReminder(String title, double amount, String dueDate) {
     if (title.isNotEmpty) {
       reminders.add(ReminderModel(title: title, amount: amount, dueDate: dueDate));
-      reminders.sort((a, b) => a.title.compareTo(b.title));
+      _saveToPrefs();
       notifyListeners();
     }
   }
 
   void updateReminder(int index, String title, double amount, String dueDate) {
     reminders[index] = ReminderModel(title: title, amount: amount, dueDate: dueDate);
-    reminders.sort((a, b) => a.title.compareTo(b.title));
+    _saveToPrefs();
     notifyListeners();
   }
 
   void removeReminder(int index) {
     reminders.removeAt(index);
+    _saveToPrefs();
     notifyListeners();
   }
 }
@@ -1042,7 +1378,7 @@ class AccountBookApp extends StatelessWidget {
             primaryColor: const Color(0xFF38BDF8),
             cardColor: Colors.white,
             appBarTheme: const AppBarTheme(backgroundColor: Colors.white, foregroundColor: Colors.black),
-            dialogTheme: const DialogTheme(backgroundColor: Colors.white, surfaceTintColor: Colors.white),
+            dialogTheme: const DialogThemeData(backgroundColor: Colors.white, surfaceTintColor: Colors.white),
             bottomSheetTheme: const BottomSheetThemeData(backgroundColor: Colors.white, surfaceTintColor: Colors.white),
             elevatedButtonTheme: ElevatedButtonThemeData(
               style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF10B981), foregroundColor: Colors.white),
@@ -1054,7 +1390,7 @@ class AccountBookApp extends StatelessWidget {
             primaryColor: const Color(0xFF10B981),
             cardColor: const Color(0xFF1E293B),
             appBarTheme: const AppBarTheme(backgroundColor: Color(0xFF1E293B), foregroundColor: Colors.white),
-            dialogTheme: const DialogTheme(backgroundColor: Color(0xFF1E293B), surfaceTintColor: Color(0xFF1E293B)),
+            dialogTheme: const DialogThemeData(backgroundColor: Color(0xFF1E293B), surfaceTintColor: Color(0xFF1E293B)),
             bottomSheetTheme: const BottomSheetThemeData(backgroundColor: Color(0xFF1E293B), surfaceTintColor: Color(0xFF1E293B)),
             elevatedButtonTheme: ElevatedButtonThemeData(
               style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF10B981), foregroundColor: Colors.white),
@@ -1116,14 +1452,18 @@ void showStandardDownloadMenu(BuildContext context, Offset offset) {
           context: context,
           builder: (ctx) => AlertDialog(
             title: Text(lang == 'Bangla' ? 'রিপোর্ট প্রিভিউ' : (lang == 'Arabic' ? 'معاينة التقرير' : 'Report Preview')),
-            content: Text(lang == 'Bangla' ? 'এখানে আপনার বর্তমান হিসাবের সংক্ষিপ্ত প্রিভিউ দেখানো হচ্ছে।' : (lang == 'Arabic' ? 'هذا معاينة موجزة لحسابك الحالي.' : 'Here is a preview of your financial summary.')),
+            content: Text(
+              lang == 'Bangla'
+                  ? 'মোট আয়: ${appSettings.localizeNumber(appSettings.getTotalIncome())} ${appSettings.currency}\nমোট ব্যয়: ${appSettings.localizeNumber(appSettings.getTotalExpense())} ${appSettings.currency}\nবর্তমান ব্যালেন্স: ${appSettings.localizeNumber(appSettings.getTotalBalance())} ${appSettings.currency}'
+                  : 'Income: ${appSettings.getTotalIncome()} ${appSettings.currency}\nExpense: ${appSettings.getTotalExpense()} ${appSettings.currency}\nBalance: ${appSettings.getTotalBalance()} ${appSettings.currency}',
+            ),
             actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
           ),
         );
       } else {
         String formatType = value.toUpperCase();
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Report saved to device storage as $formatType successfully!')),
+          SnackBar(content: Text('Report prepared as $formatType successfully!')),
         );
       }
     }
@@ -1157,14 +1497,14 @@ void showLocalizedDeleteDialog({
 }) {
   String lang = appSettings.language;
   String title1 = lang == 'Bangla' ? 'নিশ্চিতকরণ' : (lang == 'Arabic' ? 'تأكيد' : 'Confirmation');
-  String msg1 = lang == 'Bangla' 
-      ? 'আপনি কি আসলেই "$itemName" ডিলিট করতে চান?' 
+  String msg1 = lang == 'Bangla'
+      ? 'আপনি কি আসলেই "$itemName" ডিলিট করতে চান?'
       : (lang == 'Arabic' ? 'هل أنت متأكد أنك تريد حذف "$itemName"؟' : 'Are you sure you want to delete "$itemName"?');
-  
+
   String warningMsg = lang == 'Bangla'
       ? 'সতর্কতা: এটি অন্য কোনো রেকর্ডের সাথে জড়িত। ডিলিট করলে ডাটা প্রভাবিত হতে পারে। নিশ্চিত?'
       : (lang == 'Arabic' ? 'تحذير: هذا مرتبط بسجل آخر. هل أنت متأكد؟' : 'Warning: This is linked with other records. Are you sure?');
-  
+
   String yesText = lang == 'Bangla' ? 'হ্যাঁ' : (lang == 'Arabic' ? 'نعم' : 'Yes');
   String noText = lang == 'Bangla' ? 'না' : (lang == 'Arabic' ? 'لا' : 'No');
 
@@ -1188,7 +1528,7 @@ void showLocalizedDeleteDialog({
   );
 }
 
-// ----------------- Pin & Main Container -----------------
+// ----------------- Pin Lock Screen -----------------
 class PinLockScreen extends StatefulWidget {
   const PinLockScreen({super.key});
 
@@ -1198,6 +1538,21 @@ class PinLockScreen extends StatefulWidget {
 
 class _PinLockScreenState extends State<PinLockScreen> {
   final TextEditingController _pinController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    if (appSettings.useNoneLock) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder: (context) => const MainHomeScreen()),
+          );
+        }
+      });
+    }
+  }
 
   void _verifyPin(BuildContext context) {
     if (_pinController.text == appSettings.appPin || appSettings.useNoneLock) {
@@ -1267,7 +1622,10 @@ class _PinLockScreenState extends State<PinLockScreen> {
                 ],
               ),
               actions: [
-                TextButton(onPressed: () => Navigator.pop(ctx), child: Text(appSettings.language == 'Bangla' ? 'বন্ধ করুন' : (appSettings.language == 'Arabic' ? 'إغلاق' : 'Close'))),
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: Text(appSettings.language == 'Bangla' ? 'বন্ধ করুন' : (appSettings.language == 'Arabic' ? 'إغلاق' : 'Close')),
+                ),
               ],
             );
           },
@@ -1294,9 +1652,15 @@ class _PinLockScreenState extends State<PinLockScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Text('Enter your registered Email, Birth Date (DD-MM-YYYY), or Mobile Number to verify your identity.', style: TextStyle(fontSize: 13, color: Colors.grey)),
+                    const Text(
+                      'Enter your registered Email, Birth Date (DD-MM-YYYY), or Mobile Number to verify your identity.',
+                      style: TextStyle(fontSize: 13, color: Colors.grey),
+                    ),
                     const SizedBox(height: 16),
-                    TextField(controller: identifierController, decoration: const InputDecoration(labelText: 'Email / Birth Date / Mobile', border: OutlineInputBorder())),
+                    TextField(
+                      controller: identifierController,
+                      decoration: const InputDecoration(labelText: 'Email / Birth Date / Mobile', border: OutlineInputBorder()),
+                    ),
                     const SizedBox(height: 12),
                     TextField(
                       controller: newPinController,
@@ -1337,15 +1701,22 @@ class _PinLockScreenState extends State<PinLockScreen> {
                 ElevatedButton(
                   onPressed: () {
                     String input = identifierController.text.trim();
-                    bool isValidUser = input == appSettings.profileEmail || input == appSettings.profileBirthDate || input == appSettings.profileMobile;
+                    bool isValidUser =
+                        input == appSettings.profileEmail ||
+                        input == appSettings.profileBirthDate ||
+                        input == appSettings.profileMobile;
 
                     if (!isValidUser) {
-                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Error: Information does not match!'), backgroundColor: Colors.red));
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Error: Information does not match!'), backgroundColor: Colors.red),
+                      );
                       return;
                     }
 
                     if (newPinController.text.length != 4 || newPinController.text != confirmPinController.text) {
-                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Error: PIN must be 4 digits and match!'), backgroundColor: Colors.red));
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Error: PIN must be 4 digits and match!'), backgroundColor: Colors.red),
+                      );
                       return;
                     }
 
@@ -1410,7 +1781,10 @@ class _PinLockScreenState extends State<PinLockScreen> {
                               border: Border.all(color: const Color(0xFF10B981), width: 1.5),
                             ),
                             child: Center(
-                              child: Text(_pinController.text.length > index ? '•' : '', style: const TextStyle(color: Colors.white, fontSize: 28)),
+                              child: Text(
+                                _pinController.text.length > index ? '•' : '',
+                                style: const TextStyle(color: Colors.white, fontSize: 28),
+                              ),
                             ),
                           );
                         }),
@@ -1437,7 +1811,10 @@ class _PinLockScreenState extends State<PinLockScreen> {
                   SizedBox(
                     width: double.infinity,
                     child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28))),
+                      style: ElevatedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+                      ),
                       onPressed: () => _verifyPin(context),
                       child: Text(appSettings.translate('Unlock'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                     ),
@@ -1445,7 +1822,10 @@ class _PinLockScreenState extends State<PinLockScreen> {
                   const SizedBox(height: 20),
                   TextButton(
                     onPressed: () => _showForgotPinDialog(context),
-                    child: Text(appSettings.translate('Forgot PIN?'), style: const TextStyle(color: Color(0xFF38BDF8), fontSize: 14, fontWeight: FontWeight.w500)),
+                    child: Text(
+                      appSettings.translate('Forgot PIN?'),
+                      style: const TextStyle(color: Color(0xFF38BDF8), fontSize: 14, fontWeight: FontWeight.w500),
+                    ),
                   ),
                   const SizedBox(height: 20),
                   Center(
@@ -1465,7 +1845,9 @@ class _PinLockScreenState extends State<PinLockScreen> {
                             const Icon(Icons.language, color: Color(0xFF38BDF8), size: 20),
                             const SizedBox(width: 8),
                             Text(
-                              appSettings.language == 'Bangla' ? 'ভাষা পরিবর্তন' : (appSettings.language == 'Arabic' ? 'تغيير اللغة' : 'Change Language'),
+                              appSettings.language == 'Bangla'
+                                  ? 'ভাষা পরিবর্তন'
+                                  : (appSettings.language == 'Arabic' ? 'تغيير اللغة' : 'Change Language'),
                               style: const TextStyle(color: Colors.white70, fontSize: 13),
                             ),
                           ],
@@ -1570,7 +1952,12 @@ class _DashboardAnalyticsScreenState extends State<DashboardAnalyticsScreen> {
                         dropdownColor: Theme.of(context).cardColor,
                         decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8)),
                         items: List.generate(12, (i) => DropdownMenuItem(value: i + 1, child: Text(appSettings.getLocalizedMonth(i + 1)))),
-                        onChanged: (val) { if (val != null) { appSettings.setMonthYear(val, appSettings.selectedYear); setState(() {}); } },
+                        onChanged: (val) {
+                          if (val != null) {
+                            appSettings.setMonthYear(val, appSettings.selectedYear);
+                            setState(() {});
+                          }
+                        },
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -1580,7 +1967,12 @@ class _DashboardAnalyticsScreenState extends State<DashboardAnalyticsScreen> {
                         dropdownColor: Theme.of(context).cardColor,
                         decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8)),
                         items: years.map((y) => DropdownMenuItem(value: y, child: Text(appSettings.localizeNumber(y)))).toList(),
-                        onChanged: (val) { if (val != null) { appSettings.setMonthYear(appSettings.selectedMonthIndex, val); setState(() {}); } },
+                        onChanged: (val) {
+                          if (val != null) {
+                            appSettings.setMonthYear(appSettings.selectedMonthIndex, val);
+                            setState(() {});
+                          }
+                        },
                       ),
                     ),
                   ],
@@ -1591,7 +1983,12 @@ class _DashboardAnalyticsScreenState extends State<DashboardAnalyticsScreen> {
                   dropdownColor: Theme.of(context).cardColor,
                   decoration: InputDecoration(labelText: appSettings.translate('Year'), border: const OutlineInputBorder()),
                   items: years.map((y) => DropdownMenuItem(value: y, child: Text(appSettings.localizeNumber(y)))).toList(),
-                  onChanged: (val) { if (val != null) { appSettings.setMonthYear(appSettings.selectedMonthIndex, val); setState(() {}); } },
+                  onChanged: (val) {
+                    if (val != null) {
+                      appSettings.setMonthYear(appSettings.selectedMonthIndex, val);
+                      setState(() {});
+                    }
+                  },
                 ),
               if (appSettings.timeFilter == 'Custom Range')
                 Row(
@@ -1612,15 +2009,16 @@ class _DashboardAnalyticsScreenState extends State<DashboardAnalyticsScreen> {
                           }
                         },
                         child: AbsorbPointer(
-                          child: Theme(
-                            data: Theme.of(context).copyWith(
-                              colorScheme: Theme.of(context).brightness == Brightness.dark
-                                  ? const ColorScheme.dark(primary: Color(0xFF10B981), surface: Color(0xFF1E293B))
-                                  : const ColorScheme.light(primary: Color(0xFF10B981), surface: Colors.white),
+                          child: TextField(
+                            controller: TextEditingController(
+                              text: appSettings.customStartDate != null
+                                  ? appSettings.localizeNumber(appSettings.customStartDate.toString().substring(0, 10))
+                                  : appSettings.translate('Start Date'),
                             ),
-                            child: TextField(
-                              controller: TextEditingController(text: appSettings.customStartDate != null ? appSettings.localizeNumber(appSettings.customStartDate.toString().substring(0, 10)) : appSettings.translate('Start Date')),
-                              decoration: InputDecoration(border: const OutlineInputBorder(), labelText: appSettings.translate('Start Date'), suffixIcon: const Icon(Icons.calendar_today, size: 18)),
+                            decoration: InputDecoration(
+                              border: const OutlineInputBorder(),
+                              labelText: appSettings.translate('Start Date'),
+                              suffixIcon: const Icon(Icons.calendar_today, size: 18),
                             ),
                           ),
                         ),
@@ -1643,15 +2041,16 @@ class _DashboardAnalyticsScreenState extends State<DashboardAnalyticsScreen> {
                           }
                         },
                         child: AbsorbPointer(
-                          child: Theme(
-                            data: Theme.of(context).copyWith(
-                              colorScheme: Theme.of(context).brightness == Brightness.dark
-                                  ? const ColorScheme.dark(primary: Color(0xFF10B981), surface: Color(0xFF1E293B))
-                                  : const ColorScheme.light(primary: Color(0xFF10B981), surface: Colors.white),
+                          child: TextField(
+                            controller: TextEditingController(
+                              text: appSettings.customEndDate != null
+                                  ? appSettings.localizeNumber(appSettings.customEndDate.toString().substring(0, 10))
+                                  : appSettings.translate('End Date'),
                             ),
-                            child: TextField(
-                              controller: TextEditingController(text: appSettings.customEndDate != null ? appSettings.localizeNumber(appSettings.customEndDate.toString().substring(0, 10)) : appSettings.translate('End Date')),
-                              decoration: InputDecoration(border: const OutlineInputBorder(), labelText: appSettings.translate('End Date'), suffixIcon: const Icon(Icons.calendar_today, size: 18)),
+                            decoration: InputDecoration(
+                              border: const OutlineInputBorder(),
+                              labelText: appSettings.translate('End Date'),
+                              suffixIcon: const Icon(Icons.calendar_today, size: 18),
                             ),
                           ),
                         ),
@@ -1685,8 +2084,14 @@ class _DashboardAnalyticsScreenState extends State<DashboardAnalyticsScreen> {
                           ],
                         ),
                         Text(
-                          appSettings.isHidden('dash_total_bal') ? '********' : '${appSettings.localizeNumber(balance)} $curr', 
-                          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: balance >= 0 ? const Color(0xFF10B981) : Colors.redAccent)
+                          appSettings.isHidden('dash_total_bal')
+                              ? '********'
+                              : '${appSettings.localizeNumber(balance)} $curr',
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                            color: balance >= 0 ? const Color(0xFF10B981) : Colors.redAccent,
+                          ),
                         ),
                       ],
                     ),
@@ -1709,8 +2114,10 @@ class _DashboardAnalyticsScreenState extends State<DashboardAnalyticsScreen> {
                           ],
                         ),
                         Text(
-                          appSettings.isHidden('dash_total_inc') ? '********' : '${appSettings.localizeNumber(income)} $curr', 
-                          style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.green)
+                          appSettings.isHidden('dash_total_inc')
+                              ? '********'
+                              : '${appSettings.localizeNumber(income)} $curr',
+                          style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.green),
                         ),
                       ],
                     ),
@@ -1733,8 +2140,10 @@ class _DashboardAnalyticsScreenState extends State<DashboardAnalyticsScreen> {
                           ],
                         ),
                         Text(
-                          appSettings.isHidden('dash_total_exp') ? '********' : '${appSettings.localizeNumber(expense)} $curr', 
-                          style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.redAccent)
+                          appSettings.isHidden('dash_total_exp')
+                              ? '********'
+                              : '${appSettings.localizeNumber(expense)} $curr',
+                          style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.redAccent),
                         ),
                       ],
                     ),
@@ -1767,8 +2176,10 @@ class _DashboardAnalyticsScreenState extends State<DashboardAnalyticsScreen> {
                           ],
                         ),
                         Text(
-                          appSettings.isHidden('dash_loan_given') ? '********' : '${appSettings.localizeNumber(totalGiven)} $curr', 
-                          style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.green)
+                          appSettings.isHidden('dash_loan_given')
+                              ? '********'
+                              : '${appSettings.localizeNumber(totalGiven)} $curr',
+                          style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.green),
                         ),
                       ],
                     ),
@@ -1791,8 +2202,10 @@ class _DashboardAnalyticsScreenState extends State<DashboardAnalyticsScreen> {
                           ],
                         ),
                         Text(
-                          appSettings.isHidden('dash_loan_taken') ? '********' : '${appSettings.localizeNumber(totalTaken)} $curr', 
-                          style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.redAccent)
+                          appSettings.isHidden('dash_loan_taken')
+                              ? '********'
+                              : '${appSettings.localizeNumber(totalTaken)} $curr',
+                          style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.redAccent),
                         ),
                       ],
                     ),
@@ -1807,7 +2220,7 @@ class _DashboardAnalyticsScreenState extends State<DashboardAnalyticsScreen> {
   }
 }
 
-// ----------------- Calculators Screen -----------------
+// ----------------- Calculators Hub Screen -----------------
 class CalculatorsHubScreen extends StatefulWidget {
   const CalculatorsHubScreen({super.key});
 
@@ -1817,8 +2230,109 @@ class CalculatorsHubScreen extends StatefulWidget {
 
 class _CalculatorsHubScreenState extends State<CalculatorsHubScreen> {
   int selectedCalcIndex = 0;
+
+  // General Calculator State
   String calcDisplay = '0';
+
+  // Loan / EMI Calculator State
   double loanAmount = 100000;
+  double interestRate = 10.0;
+  int tenureMonths = 12;
+
+  // SIP Calculator State
+  double monthlySip = 5000;
+  double sipReturnRate = 12.0;
+  int sipYears = 5;
+
+  String _evaluateSimpleExpression(String expr) {
+    try {
+      String clean = expr.replaceAll(' ', '');
+      if (clean.isEmpty) return '0';
+      if (!RegExp(r'^[0-9+\-*/().]+$').hasMatch(clean)) return 'Error';
+
+      // Handle parentheses first
+      while (clean.contains('(')) {
+        final closeIdx = clean.indexOf(')');
+        if (closeIdx == -1) return 'Error';
+        final openIdx = clean.substring(0, closeIdx).lastIndexOf('(');
+        if (openIdx == -1) return 'Error';
+        final inner = clean.substring(openIdx + 1, closeIdx);
+        final innerVal = _evaluateFlatExpression(inner);
+        if (innerVal == null || innerVal.isNaN || innerVal.isInfinite) return 'Error';
+        clean = clean.replaceRange(openIdx, closeIdx + 1, _formatNum(innerVal));
+      }
+
+      final result = _evaluateFlatExpression(clean);
+      if (result == null || result.isNaN || result.isInfinite) return 'Error';
+      return _formatNum(result);
+    } catch (_) {
+      return 'Error';
+    }
+  }
+
+  double? _evaluateFlatExpression(String expr) {
+    final tokenReg = RegExp(r'(\d+\.?\d*|[+\-*/])');
+    final matches = tokenReg.allMatches(expr).map((m) => m.group(0)!).toList();
+    if (matches.isEmpty) return null;
+
+    final List<String> tokens = [];
+    for (int i = 0; i < matches.length; i++) {
+      final t = matches[i];
+      if ((t == '-' || t == '+') && (i == 0 || ['+', '-', '*', '/'].contains(matches[i - 1]))) {
+        if (i + 1 < matches.length && double.tryParse(matches[i + 1]) != null) {
+          tokens.add('$t${matches[i + 1]}');
+          i++;
+          continue;
+        }
+      }
+      tokens.add(t);
+    }
+
+    // * and / first
+    final List<String> mdTokens = [];
+    int i = 0;
+    while (i < tokens.length) {
+      final t = tokens[i];
+      if ((t == '*' || t == '/') && mdTokens.isNotEmpty && i + 1 < tokens.length) {
+        final left = double.tryParse(mdTokens.removeLast());
+        final right = double.tryParse(tokens[i + 1]);
+        if (left == null || right == null) return null;
+        if (t == '/' && right == 0) return null;
+        final res = t == '*' ? left * right : left / right;
+        mdTokens.add(res.toString());
+        i += 2;
+      } else {
+        mdTokens.add(t);
+        i++;
+      }
+    }
+
+    // + and -
+    double? total = double.tryParse(mdTokens[0]);
+    if (total == null) return null;
+    int j = 1;
+    while (j + 1 < mdTokens.length) {
+      final op = mdTokens[j];
+      final val = double.tryParse(mdTokens[j + 1]);
+      if (val == null) return null;
+      if (op == '+') {
+        total = total! + val;
+      } else if (op == '-') {
+        total = total! - val;
+      } else {
+        return null;
+      }
+      j += 2;
+    }
+    return total;
+  }
+
+  String _formatNum(double val) {
+    if (val == val.roundToDouble()) {
+      return val.toInt().toString();
+    }
+    return val.toStringAsFixed(2).replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '');
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1833,16 +2347,34 @@ class _CalculatorsHubScreenState extends State<CalculatorsHubScreen> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceAround,
                 children: [
-                  TextButton(onPressed: () => setState(() => selectedCalcIndex = 0), child: Text('General', style: TextStyle(color: selectedCalcIndex == 0 ? const Color(0xFF10B981) : Colors.grey))),
-                  TextButton(onPressed: () => setState(() => selectedCalcIndex = 1), child: Text('Loan / EMI', style: TextStyle(color: selectedCalcIndex == 1 ? const Color(0xFF10B981) : Colors.grey))),
-                  TextButton(onPressed: () => setState(() => selectedCalcIndex = 2), child: Text('SIP / Interest', style: TextStyle(color: selectedCalcIndex == 2 ? const Color(0xFF10B981) : Colors.grey))),
+                  TextButton(
+                    onPressed: () => setState(() => selectedCalcIndex = 0),
+                    child: Text(
+                      'General',
+                      style: TextStyle(color: selectedCalcIndex == 0 ? const Color(0xFF10B981) : Colors.grey),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => setState(() => selectedCalcIndex = 1),
+                    child: Text(
+                      'Loan / EMI',
+                      style: TextStyle(color: selectedCalcIndex == 1 ? const Color(0xFF10B981) : Colors.grey),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => setState(() => selectedCalcIndex = 2),
+                    child: Text(
+                      'SIP / Interest',
+                      style: TextStyle(color: selectedCalcIndex == 2 ? const Color(0xFF10B981) : Colors.grey),
+                    ),
+                  ),
                 ],
               ),
             ),
             Expanded(
-              child: selectedCalcIndex == 0 
-                ? _buildGeneralCalculator()
-                : (selectedCalcIndex == 1 ? _buildLoanCalculator() : _buildSipCalculator()),
+              child: selectedCalcIndex == 0
+                  ? _buildGeneralCalculator()
+                  : (selectedCalcIndex == 1 ? _buildLoanCalculator() : _buildSipCalculator()),
             ),
           ],
         ),
@@ -1857,7 +2389,10 @@ class _CalculatorsHubScreenState extends State<CalculatorsHubScreen> {
           child: Container(
             alignment: Alignment.bottomRight,
             padding: const EdgeInsets.all(24),
-            child: Text(appSettings.localizeNumber(calcDisplay), style: const TextStyle(fontSize: 48, fontWeight: FontWeight.bold)),
+            child: Text(
+              appSettings.localizeNumber(calcDisplay),
+              style: const TextStyle(fontSize: 42, fontWeight: FontWeight.bold),
+            ),
           ),
         ),
         Container(
@@ -1910,6 +2445,7 @@ class _CalculatorsHubScreenState extends State<CalculatorsHubScreen> {
                 children: [
                   _calcBtn('0', Colors.blueGrey),
                   _calcBtn('.', Colors.blueGrey),
+                  _calcBtn('⌫', Colors.amber.shade800),
                   _calcBtn('=', const Color(0xFF10B981)),
                 ],
               ),
@@ -1927,7 +2463,15 @@ class _CalculatorsHubScreenState extends State<CalculatorsHubScreen> {
         setState(() {
           if (val == 'C') {
             calcDisplay = '0';
-          } else if (calcDisplay == '0') {
+          } else if (val == '⌫') {
+            if (calcDisplay.length <= 1 || calcDisplay == 'Error') {
+              calcDisplay = '0';
+            } else {
+              calcDisplay = calcDisplay.substring(0, calcDisplay.length - 1);
+            }
+          } else if (val == '=') {
+            calcDisplay = _evaluateSimpleExpression(calcDisplay);
+          } else if (calcDisplay == '0' || calcDisplay == 'Error') {
             calcDisplay = val;
           } else {
             calcDisplay += val;
@@ -1939,6 +2483,19 @@ class _CalculatorsHubScreenState extends State<CalculatorsHubScreen> {
   }
 
   Widget _buildLoanCalculator() {
+    final double monthlyRate = (interestRate / 12) / 100;
+    double emi = 0;
+    if (tenureMonths > 0) {
+      if (monthlyRate == 0) {
+        emi = loanAmount / tenureMonths;
+      } else {
+        final factor = pow(1 + monthlyRate, tenureMonths).toDouble();
+        emi = (loanAmount * monthlyRate * factor) / (factor - 1);
+      }
+    }
+    final double totalPayable = emi * tenureMonths;
+    final double totalInterest = (totalPayable - loanAmount).clamp(0, double.infinity);
+
     return Padding(
       padding: const EdgeInsets.all(16),
       child: ListView(
@@ -1948,25 +2505,181 @@ class _CalculatorsHubScreenState extends State<CalculatorsHubScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Principal: ${appSettings.localizeNumber(loanAmount)}'),
+              Text('Principal: ${appSettings.localizeNumber(loanAmount.round())} ${appSettings.currency}'),
               Row(
                 children: [
-                  IconButton(icon: const Icon(Icons.remove_circle, color: Colors.red), onPressed: () => setState(() => loanAmount = (loanAmount - 5000).clamp(1000, 10000000))),
-                  IconButton(icon: const Icon(Icons.add_circle, color: Colors.green), onPressed: () => setState(() => loanAmount = (loanAmount + 5000).clamp(1000, 10000000))),
+                  IconButton(
+                    icon: const Icon(Icons.remove_circle, color: Colors.red),
+                    onPressed: () => setState(() => loanAmount = (loanAmount - 5000).clamp(1000, 10000000)),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.add_circle, color: Colors.green),
+                    onPressed: () => setState(() => loanAmount = (loanAmount + 5000).clamp(1000, 10000000)),
+                  ),
                 ],
-              )
+              ),
             ],
           ),
-          Slider(value: loanAmount, min: 1000, max: 1000000, divisions: 100, activeColor: const Color(0xFF10B981), onChanged: (v) => setState(() => loanAmount = v)),
+          Slider(
+            value: loanAmount,
+            min: 1000,
+            max: 1000000,
+            divisions: 100,
+            activeColor: const Color(0xFF10B981),
+            onChanged: (v) => setState(() => loanAmount = v),
+          ),
+          const SizedBox(height: 8),
+          Text('Interest Rate: ${appSettings.localizeNumber(interestRate.toStringAsFixed(1))}%'),
+          Slider(
+            value: interestRate,
+            min: 1,
+            max: 30,
+            divisions: 58,
+            activeColor: const Color(0xFF38BDF8),
+            onChanged: (v) => setState(() => interestRate = v),
+          ),
+          const SizedBox(height: 8),
+          Text('Tenure: ${appSettings.localizeNumber(tenureMonths)} Months'),
+          Slider(
+            value: tenureMonths.toDouble(),
+            min: 3,
+            max: 120,
+            divisions: 117,
+            activeColor: Colors.amber,
+            onChanged: (v) => setState(() => tenureMonths = v.round()),
+          ),
+          const SizedBox(height: 16),
+          Card(
+            color: Theme.of(context).cardColor,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('Monthly EMI', style: TextStyle(fontWeight: FontWeight.bold)),
+                      Text(
+                        '${appSettings.localizeNumber(emi.toStringAsFixed(2))} ${appSettings.currency}',
+                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF10B981)),
+                      ),
+                    ],
+                  ),
+                  const Divider(height: 20),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('Total Interest'),
+                      Text('${appSettings.localizeNumber(totalInterest.toStringAsFixed(2))} ${appSettings.currency}'),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('Total Payable'),
+                      Text(
+                        '${appSettings.localizeNumber(totalPayable.toStringAsFixed(2))} ${appSettings.currency}',
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );
   }
 
   Widget _buildSipCalculator() {
-    return const Padding(
-      padding: EdgeInsets.all(16),
-      child: Center(child: Text('SIP & Long-term Growth Calculator Hub', style: TextStyle(color: Colors.grey))),
+    final int months = sipYears * 12;
+    final double monthlyRate = (sipReturnRate / 12) / 100;
+    double futureValue = 0;
+    if (monthlyRate == 0) {
+      futureValue = monthlySip * months;
+    } else {
+      futureValue = monthlySip * ((pow(1 + monthlyRate, months) - 1) / monthlyRate) * (1 + monthlyRate);
+    }
+    final double investedAmount = monthlySip * months;
+    final double estReturn = (futureValue - investedAmount).clamp(0, double.infinity);
+
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: ListView(
+        children: [
+          const Text('SIP & Long-term Growth Estimator', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+          const SizedBox(height: 16),
+          Text('Monthly Investment: ${appSettings.localizeNumber(monthlySip.round())} ${appSettings.currency}'),
+          Slider(
+            value: monthlySip,
+            min: 500,
+            max: 200000,
+            divisions: 199,
+            activeColor: const Color(0xFF10B981),
+            onChanged: (v) => setState(() => monthlySip = v),
+          ),
+          Text('Expected Annual Return: ${appSettings.localizeNumber(sipReturnRate.toStringAsFixed(1))}%'),
+          Slider(
+            value: sipReturnRate,
+            min: 1,
+            max: 30,
+            divisions: 58,
+            activeColor: const Color(0xFF38BDF8),
+            onChanged: (v) => setState(() => sipReturnRate = v),
+          ),
+          Text('Time Period: ${appSettings.localizeNumber(sipYears)} Years'),
+          Slider(
+            value: sipYears.toDouble(),
+            min: 1,
+            max: 30,
+            divisions: 29,
+            activeColor: Colors.amber,
+            onChanged: (v) => setState(() => sipYears = v.round()),
+          ),
+          const SizedBox(height: 16),
+          Card(
+            color: Theme.of(context).cardColor,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('Invested Amount'),
+                      Text('${appSettings.localizeNumber(investedAmount.toStringAsFixed(2))} ${appSettings.currency}'),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('Est. Returns'),
+                      Text(
+                        '${appSettings.localizeNumber(estReturn.toStringAsFixed(2))} ${appSettings.currency}',
+                        style: const TextStyle(color: Colors.green, fontWeight: FontWeight.bold),
+                      ),
+                    ],
+                  ),
+                  const Divider(height: 20),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('Total Value', style: TextStyle(fontWeight: FontWeight.bold)),
+                      Text(
+                        '${appSettings.localizeNumber(futureValue.toStringAsFixed(2))} ${appSettings.currency}',
+                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF10B981)),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -2108,7 +2821,9 @@ class AppDrawer extends StatelessWidget {
               currentAccountPicture: CircleAvatar(
                 backgroundColor: Colors.white,
                 backgroundImage: appSettings.profileImagePath.isNotEmpty ? FileImage(File(appSettings.profileImagePath)) : null,
-                child: appSettings.profileImagePath.isEmpty ? const Icon(Icons.person, size: 40, color: Color(0xFF10B981)) : null,
+                child: appSettings.profileImagePath.isEmpty
+                    ? const Icon(Icons.person, size: 40, color: Color(0xFF10B981))
+                    : null,
               ),
             ),
             ListTile(
@@ -2198,6 +2913,7 @@ class AccountsScreen extends StatefulWidget {
   @override
   State<AccountsScreen> createState() => _AccountsScreenState();
 }
+
 class _AccountsScreenState extends State<AccountsScreen> {
   void _showAddEditDialog({int? index, AccountModel? account}) {
     final nameC = TextEditingController(text: account?.name ?? '');
@@ -2247,8 +2963,25 @@ class _AccountsScreenState extends State<AccountsScreen> {
         appBar: AppBar(
           title: Text(appSettings.translate('Accounts')),
           actions: [
-            Builder(builder: (ctx) => IconButton(icon: const Icon(Icons.download), onPressed: () => showStandardDownloadMenu(context, (ctx.findRenderObject() as RenderBox).localToGlobal(Offset.zero)))),
-            Builder(builder: (ctx) => IconButton(icon: const Icon(Icons.sort), onPressed: () => showStandardSortMenu(context, (ctx.findRenderObject() as RenderBox).localToGlobal(Offset.zero), (val) {}))),
+            Builder(
+              builder: (ctx) => IconButton(
+                icon: const Icon(Icons.download),
+                onPressed: () => showStandardDownloadMenu(context, (ctx.findRenderObject() as RenderBox).localToGlobal(Offset.zero)),
+              ),
+            ),
+            Builder(
+              builder: (ctx) => IconButton(
+                icon: const Icon(Icons.sort),
+                onPressed: () => showStandardSortMenu(
+                  context,
+                  (ctx.findRenderObject() as RenderBox).localToGlobal(Offset.zero),
+                  (val) {
+                    appSettings.sortAccounts(val);
+                    setState(() {});
+                  },
+                ),
+              ),
+            ),
           ],
         ),
         body: Padding(
@@ -2308,12 +3041,17 @@ class _AccountsScreenState extends State<AccountsScreen> {
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      IconButton(icon: const Icon(Icons.edit, color: Colors.blueAccent, size: 20), onPressed: () => _showAddEditDialog(index: index, account: acc)),
                       IconButton(
-                        icon: const Icon(Icons.delete, color: Colors.redAccent, size: 20), 
+                        icon: const Icon(Icons.edit, color: Colors.blueAccent, size: 20),
+                        onPressed: () => _showAddEditDialog(index: index, account: acc),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.delete, color: Colors.redAccent, size: 20),
                         onPressed: () {
                           if (appSettings.accounts.length <= 1) {
-                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Cannot delete the last remaining account!')));
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Cannot delete the last remaining account!')),
+                            );
                             return;
                           }
                           showLocalizedDeleteDialog(
@@ -2350,11 +3088,12 @@ class BudgetScreen extends StatefulWidget {
   @override
   State<BudgetScreen> createState() => _BudgetScreenState();
 }
+
 class _BudgetScreenState extends State<BudgetScreen> {
   void _showAddEditBudgetDialog({int? index, BudgetModel? budget}) {
     String selectedCategory = budget?.category ?? appSettings.categories[0];
     final amountC = TextEditingController(text: budget != null ? budget.amount.toString() : '');
-    
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -2368,14 +3107,20 @@ class _BudgetScreenState extends State<BudgetScreen> {
               Text(index == null ? 'Add New Budget' : 'Edit Budget', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
-                value: selectedCategory,
+                value: appSettings.categories.contains(selectedCategory) ? selectedCategory : appSettings.categories[0],
                 dropdownColor: Theme.of(context).cardColor,
                 decoration: const InputDecoration(labelText: 'Select Category', border: OutlineInputBorder()),
                 items: appSettings.categories.map((c) => DropdownMenuItem(value: c, child: Text(appSettings.translate(c)))).toList(),
-                onChanged: (val) { if (val != null) setStateSheet(() => selectedCategory = val); },
+                onChanged: (val) {
+                  if (val != null) setStateSheet(() => selectedCategory = val);
+                },
               ),
               const SizedBox(height: 12),
-              TextField(controller: amountC, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Amount', border: OutlineInputBorder())),
+              TextField(
+                controller: amountC,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'Amount', border: OutlineInputBorder()),
+              ),
               const SizedBox(height: 16),
               SizedBox(
                 width: double.infinity,
@@ -2411,8 +3156,25 @@ class _BudgetScreenState extends State<BudgetScreen> {
         appBar: AppBar(
           title: Text(appSettings.translate('Budget')),
           actions: [
-            Builder(builder: (ctx) => IconButton(icon: const Icon(Icons.download), onPressed: () => showStandardDownloadMenu(context, (ctx.findRenderObject() as RenderBox).localToGlobal(Offset.zero)))),
-            Builder(builder: (ctx) => IconButton(icon: const Icon(Icons.sort), onPressed: () => showStandardSortMenu(context, (ctx.findRenderObject() as RenderBox).localToGlobal(Offset.zero), (val) {}))),
+            Builder(
+              builder: (ctx) => IconButton(
+                icon: const Icon(Icons.download),
+                onPressed: () => showStandardDownloadMenu(context, (ctx.findRenderObject() as RenderBox).localToGlobal(Offset.zero)),
+              ),
+            ),
+            Builder(
+              builder: (ctx) => IconButton(
+                icon: const Icon(Icons.sort),
+                onPressed: () => showStandardSortMenu(
+                  context,
+                  (ctx.findRenderObject() as RenderBox).localToGlobal(Offset.zero),
+                  (val) {
+                    appSettings.sortBudgets(val);
+                    setState(() {});
+                  },
+                ),
+              ),
+            ),
           ],
         ),
         body: Padding(
@@ -2437,7 +3199,10 @@ class _BudgetScreenState extends State<BudgetScreen> {
                           children: [
                             Row(
                               children: [
-                                Text(hidden ? '********' : '$curr ${appSettings.localizeNumber(b.amount)}', style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF10B981))),
+                                Text(
+                                  hidden ? '********' : '$curr ${appSettings.localizeNumber(b.amount)}',
+                                  style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF10B981)),
+                                ),
                                 const SizedBox(width: 8),
                                 InkWell(
                                   onTap: () => appSettings.toggleHide(hideKey),
@@ -2446,9 +3211,12 @@ class _BudgetScreenState extends State<BudgetScreen> {
                               ],
                             ),
                             const SizedBox(width: 8),
-                            IconButton(icon: const Icon(Icons.edit, color: Colors.blueAccent, size: 20), onPressed: () => _showAddEditBudgetDialog(index: index, budget: b)),
                             IconButton(
-                              icon: const Icon(Icons.delete, color: Colors.redAccent, size: 20), 
+                              icon: const Icon(Icons.edit, color: Colors.blueAccent, size: 20),
+                              onPressed: () => _showAddEditBudgetDialog(index: index, budget: b),
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.delete, color: Colors.redAccent, size: 20),
                               onPressed: () {
                                 showLocalizedDeleteDialog(
                                   context: context,
@@ -2484,6 +3252,7 @@ class CategoriesScreen extends StatefulWidget {
   @override
   State<CategoriesScreen> createState() => _CategoriesScreenState();
 }
+
 class _CategoriesScreenState extends State<CategoriesScreen> {
   void _showAddCategoryDialog({int? index, String? category}) {
     final catController = TextEditingController(text: category ?? '');
@@ -2521,8 +3290,25 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
         appBar: AppBar(
           title: Text(appSettings.translate('Categories')),
           actions: [
-            Builder(builder: (ctx) => IconButton(icon: const Icon(Icons.download), onPressed: () => showStandardDownloadMenu(context, (ctx.findRenderObject() as RenderBox).localToGlobal(Offset.zero)))),
-            Builder(builder: (ctx) => IconButton(icon: const Icon(Icons.sort), onPressed: () => showStandardSortMenu(context, (ctx.findRenderObject() as RenderBox).localToGlobal(Offset.zero), (val) {}))),
+            Builder(
+              builder: (ctx) => IconButton(
+                icon: const Icon(Icons.download),
+                onPressed: () => showStandardDownloadMenu(context, (ctx.findRenderObject() as RenderBox).localToGlobal(Offset.zero)),
+              ),
+            ),
+            Builder(
+              builder: (ctx) => IconButton(
+                icon: const Icon(Icons.sort),
+                onPressed: () => showStandardSortMenu(
+                  context,
+                  (ctx.findRenderObject() as RenderBox).localToGlobal(Offset.zero),
+                  (val) {
+                    appSettings.sortCategories(val);
+                    setState(() {});
+                  },
+                ),
+              ),
+            ),
           ],
         ),
         body: Padding(
@@ -2545,7 +3331,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                         onPressed: () => _showAddCategoryDialog(index: index, category: cat),
                       ),
                       IconButton(
-                        icon: const Icon(Icons.delete, color: Colors.redAccent, size: 20), 
+                        icon: const Icon(Icons.delete, color: Colors.redAccent, size: 20),
                         onPressed: () {
                           if (appSettings.categories.length > 1) {
                             showLocalizedDeleteDialog(
@@ -2585,6 +3371,7 @@ class FundShoppingScreen extends StatefulWidget {
   @override
   State<FundShoppingScreen> createState() => _FundShoppingScreenState();
 }
+
 class _FundShoppingScreenState extends State<FundShoppingScreen> {
   void _showAddShoppingDialog({int? index, ShoppingItem? item}) {
     final itemController = TextEditingController(text: item?.name ?? '');
@@ -2598,7 +3385,11 @@ class _FundShoppingScreenState extends State<FundShoppingScreen> {
           children: [
             TextField(controller: itemController, decoration: const InputDecoration(labelText: 'Item Name', border: OutlineInputBorder())),
             const SizedBox(height: 10),
-            TextField(controller: amountController, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Estimated Amount', border: OutlineInputBorder())),
+            TextField(
+              controller: amountController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Estimated Amount', border: OutlineInputBorder()),
+            ),
           ],
         ),
         actions: [
@@ -2632,8 +3423,25 @@ class _FundShoppingScreenState extends State<FundShoppingScreen> {
         appBar: AppBar(
           title: Text(appSettings.translate('Shopping')),
           actions: [
-            Builder(builder: (ctx) => IconButton(icon: const Icon(Icons.download), onPressed: () => showStandardDownloadMenu(context, (ctx.findRenderObject() as RenderBox).localToGlobal(Offset.zero)))),
-            Builder(builder: (ctx) => IconButton(icon: const Icon(Icons.sort), onPressed: () => showStandardSortMenu(context, (ctx.findRenderObject() as RenderBox).localToGlobal(Offset.zero), (val) {}))),
+            Builder(
+              builder: (ctx) => IconButton(
+                icon: const Icon(Icons.download),
+                onPressed: () => showStandardDownloadMenu(context, (ctx.findRenderObject() as RenderBox).localToGlobal(Offset.zero)),
+              ),
+            ),
+            Builder(
+              builder: (ctx) => IconButton(
+                icon: const Icon(Icons.sort),
+                onPressed: () => showStandardSortMenu(
+                  context,
+                  (ctx.findRenderObject() as RenderBox).localToGlobal(Offset.zero),
+                  (val) {
+                    appSettings.sortShopping(val);
+                    setState(() {});
+                  },
+                ),
+              ),
+            ),
           ],
         ),
         body: Padding(
@@ -2717,6 +3525,7 @@ class RemindersScreen extends StatefulWidget {
   @override
   State<RemindersScreen> createState() => _RemindersScreenState();
 }
+
 class _RemindersScreenState extends State<RemindersScreen> {
   void _showAddReminderDialog({int? index, ReminderModel? reminder}) {
     final titleC = TextEditingController(text: reminder?.title ?? '');
@@ -2734,14 +3543,20 @@ class _RemindersScreenState extends State<RemindersScreen> {
             children: [
               TextField(controller: titleC, decoration: const InputDecoration(labelText: 'Bill Title', border: OutlineInputBorder())),
               const SizedBox(height: 10),
-              TextField(controller: amountC, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Amount', border: OutlineInputBorder())),
+              TextField(
+                controller: amountC,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'Amount', border: OutlineInputBorder()),
+              ),
               const SizedBox(height: 10),
               DropdownButtonFormField<String>(
-                value: selectedDay,
+                value: daysList.contains(selectedDay) ? selectedDay : '1',
                 dropdownColor: Theme.of(context).cardColor,
                 decoration: const InputDecoration(labelText: 'Due Date (Day of Month)', border: OutlineInputBorder()),
                 items: daysList.map((d) => DropdownMenuItem(value: d, child: Text('Day $d'))).toList(),
-                onChanged: (val) { if (val != null) setStateDialog(() => selectedDay = val); },
+                onChanged: (val) {
+                  if (val != null) setStateDialog(() => selectedDay = val);
+                },
               ),
             ],
           ),
@@ -2777,8 +3592,25 @@ class _RemindersScreenState extends State<RemindersScreen> {
         appBar: AppBar(
           title: Text(appSettings.translate('Reminder')),
           actions: [
-            Builder(builder: (ctx) => IconButton(icon: const Icon(Icons.download), onPressed: () => showStandardDownloadMenu(context, (ctx.findRenderObject() as RenderBox).localToGlobal(Offset.zero)))),
-            Builder(builder: (ctx) => IconButton(icon: const Icon(Icons.sort), onPressed: () => showStandardSortMenu(context, (ctx.findRenderObject() as RenderBox).localToGlobal(Offset.zero), (val) {}))),
+            Builder(
+              builder: (ctx) => IconButton(
+                icon: const Icon(Icons.download),
+                onPressed: () => showStandardDownloadMenu(context, (ctx.findRenderObject() as RenderBox).localToGlobal(Offset.zero)),
+              ),
+            ),
+            Builder(
+              builder: (ctx) => IconButton(
+                icon: const Icon(Icons.sort),
+                onPressed: () => showStandardSortMenu(
+                  context,
+                  (ctx.findRenderObject() as RenderBox).localToGlobal(Offset.zero),
+                  (val) {
+                    appSettings.sortReminders(val);
+                    setState(() {});
+                  },
+                ),
+              ),
+            ),
           ],
         ),
         body: Padding(
@@ -2804,7 +3636,10 @@ class _RemindersScreenState extends State<RemindersScreen> {
                           children: [
                             Row(
                               children: [
-                                Text(hidden ? '********' : '$curr ${appSettings.localizeNumber(rem.amount)}', style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF10B981))),
+                                Text(
+                                  hidden ? '********' : '$curr ${appSettings.localizeNumber(rem.amount)}',
+                                  style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF10B981)),
+                                ),
                                 const SizedBox(width: 8),
                                 InkWell(
                                   onTap: () => appSettings.toggleHide(hideKey),
@@ -2813,9 +3648,12 @@ class _RemindersScreenState extends State<RemindersScreen> {
                               ],
                             ),
                             const SizedBox(width: 8),
-                            IconButton(icon: const Icon(Icons.edit, color: Colors.blueAccent, size: 20), onPressed: () => _showAddReminderDialog(index: index, reminder: rem)),
                             IconButton(
-                              icon: const Icon(Icons.delete, color: Colors.redAccent, size: 20), 
+                              icon: const Icon(Icons.edit, color: Colors.blueAccent, size: 20),
+                              onPressed: () => _showAddReminderDialog(index: index, reminder: rem),
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.delete, color: Colors.redAccent, size: 20),
                               onPressed: () {
                                 showLocalizedDeleteDialog(
                                   context: context,
@@ -2851,6 +3689,7 @@ class RepeatedTransactionsScreen extends StatefulWidget {
   @override
   State<RepeatedTransactionsScreen> createState() => _RepeatedTransactionsScreenState();
 }
+
 class _RepeatedTransactionsScreenState extends State<RepeatedTransactionsScreen> {
   void _showAddRepeatedDialog({int? index, RepeatedTransactionModel? repeated}) {
     final titleC = TextEditingController(text: repeated?.title ?? '');
@@ -2868,14 +3707,20 @@ class _RepeatedTransactionsScreenState extends State<RepeatedTransactionsScreen>
             children: [
               TextField(controller: titleC, decoration: const InputDecoration(labelText: 'Title', border: OutlineInputBorder())),
               const SizedBox(height: 10),
-              TextField(controller: amountC, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Amount', border: OutlineInputBorder())),
+              TextField(
+                controller: amountC,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'Amount', border: OutlineInputBorder()),
+              ),
               const SizedBox(height: 10),
               DropdownButtonFormField<String>(
-                value: selectedDay,
+                value: daysList.contains(selectedDay) ? selectedDay : '1',
                 dropdownColor: Theme.of(context).cardColor,
                 decoration: const InputDecoration(labelText: 'Frequency (Day of Month)', border: OutlineInputBorder()),
                 items: daysList.map((d) => DropdownMenuItem(value: d, child: Text('Day $d of every month'))).toList(),
-                onChanged: (val) { if (val != null) setStateDialog(() => selectedDay = val); },
+                onChanged: (val) {
+                  if (val != null) setStateDialog(() => selectedDay = val);
+                },
               ),
             ],
           ),
@@ -2911,8 +3756,25 @@ class _RepeatedTransactionsScreenState extends State<RepeatedTransactionsScreen>
         appBar: AppBar(
           title: Text(appSettings.translate('Repeat')),
           actions: [
-            Builder(builder: (ctx) => IconButton(icon: const Icon(Icons.download), onPressed: () => showStandardDownloadMenu(context, (ctx.findRenderObject() as RenderBox).localToGlobal(Offset.zero)))),
-            Builder(builder: (ctx) => IconButton(icon: const Icon(Icons.sort), onPressed: () => showStandardSortMenu(context, (ctx.findRenderObject() as RenderBox).localToGlobal(Offset.zero), (val) {}))),
+            Builder(
+              builder: (ctx) => IconButton(
+                icon: const Icon(Icons.download),
+                onPressed: () => showStandardDownloadMenu(context, (ctx.findRenderObject() as RenderBox).localToGlobal(Offset.zero)),
+              ),
+            ),
+            Builder(
+              builder: (ctx) => IconButton(
+                icon: const Icon(Icons.sort),
+                onPressed: () => showStandardSortMenu(
+                  context,
+                  (ctx.findRenderObject() as RenderBox).localToGlobal(Offset.zero),
+                  (val) {
+                    appSettings.sortRepeated(val);
+                    setState(() {});
+                  },
+                ),
+              ),
+            ),
           ],
         ),
         body: Padding(
@@ -2936,7 +3798,10 @@ class _RepeatedTransactionsScreenState extends State<RepeatedTransactionsScreen>
                     children: [
                       Row(
                         children: [
-                          Text(hidden ? '********' : '$curr ${appSettings.localizeNumber(rep.amount)}', style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF10B981))),
+                          Text(
+                            hidden ? '********' : '$curr ${appSettings.localizeNumber(rep.amount)}',
+                            style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF10B981)),
+                          ),
                           const SizedBox(width: 8),
                           InkWell(
                             onTap: () => appSettings.toggleHide(hideKey),
@@ -2945,9 +3810,12 @@ class _RepeatedTransactionsScreenState extends State<RepeatedTransactionsScreen>
                         ],
                       ),
                       const SizedBox(width: 8),
-                      IconButton(icon: const Icon(Icons.edit, color: Colors.blueAccent, size: 20), onPressed: () => _showAddRepeatedDialog(index: index, repeated: rep)),
                       IconButton(
-                        icon: const Icon(Icons.delete, color: Colors.redAccent, size: 20), 
+                        icon: const Icon(Icons.edit, color: Colors.blueAccent, size: 20),
+                        onPressed: () => _showAddRepeatedDialog(index: index, repeated: rep),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.delete, color: Colors.redAccent, size: 20),
                         onPressed: () {
                           showLocalizedDeleteDialog(
                             context: context,
@@ -2983,6 +3851,7 @@ class SavingsScreen extends StatefulWidget {
   @override
   State<SavingsScreen> createState() => _SavingsScreenState();
 }
+
 class _SavingsScreenState extends State<SavingsScreen> {
   void _showAddSavingsDialog({int? index, SavingsModel? savings}) {
     final titleC = TextEditingController(text: savings?.title ?? '');
@@ -2996,7 +3865,11 @@ class _SavingsScreenState extends State<SavingsScreen> {
           children: [
             TextField(controller: titleC, decoration: const InputDecoration(labelText: 'Savings Title', border: OutlineInputBorder())),
             const SizedBox(height: 10),
-            TextField(controller: targetC, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Target Amount', border: OutlineInputBorder())),
+            TextField(
+              controller: targetC,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Target Amount', border: OutlineInputBorder()),
+            ),
           ],
         ),
         actions: [
@@ -3030,8 +3903,25 @@ class _SavingsScreenState extends State<SavingsScreen> {
         appBar: AppBar(
           title: Text(appSettings.translate('Savings')),
           actions: [
-            Builder(builder: (ctx) => IconButton(icon: const Icon(Icons.download), onPressed: () => showStandardDownloadMenu(context, (ctx.findRenderObject() as RenderBox).localToGlobal(Offset.zero)))),
-            Builder(builder: (ctx) => IconButton(icon: const Icon(Icons.sort), onPressed: () => showStandardSortMenu(context, (ctx.findRenderObject() as RenderBox).localToGlobal(Offset.zero), (val) {}))),
+            Builder(
+              builder: (ctx) => IconButton(
+                icon: const Icon(Icons.download),
+                onPressed: () => showStandardDownloadMenu(context, (ctx.findRenderObject() as RenderBox).localToGlobal(Offset.zero)),
+              ),
+            ),
+            Builder(
+              builder: (ctx) => IconButton(
+                icon: const Icon(Icons.sort),
+                onPressed: () => showStandardSortMenu(
+                  context,
+                  (ctx.findRenderObject() as RenderBox).localToGlobal(Offset.zero),
+                  (val) {
+                    appSettings.sortSavings(val);
+                    setState(() {});
+                  },
+                ),
+              ),
+            ),
           ],
         ),
         body: Padding(
@@ -3062,11 +3952,17 @@ class _SavingsScreenState extends State<SavingsScreen> {
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(hidden ? 'Target: ********' : 'Target: ${appSettings.localizeNumber(sav.targetAmount)} $curr', style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                      Text(
+                        hidden ? 'Target: ********' : 'Target: ${appSettings.localizeNumber(sav.targetAmount)} $curr',
+                        style: const TextStyle(color: Colors.grey, fontSize: 12),
+                      ),
                       const SizedBox(width: 8),
-                      IconButton(icon: const Icon(Icons.edit, color: Colors.blueAccent, size: 20), onPressed: () => _showAddSavingsDialog(index: index, savings: sav)),
                       IconButton(
-                        icon: const Icon(Icons.delete, color: Colors.redAccent, size: 20), 
+                        icon: const Icon(Icons.edit, color: Colors.blueAccent, size: 20),
+                        onPressed: () => _showAddSavingsDialog(index: index, savings: sav),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.delete, color: Colors.redAccent, size: 20),
                         onPressed: () {
                           showLocalizedDeleteDialog(
                             context: context,
@@ -3174,8 +4070,10 @@ class _HomeScreenContentState extends State<HomeScreenContent> {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        appSettings.isHidden('home_current_balance') ? '********' : '${appSettings.localizeNumber(appSettings.getTotalBalance())} $curr', 
-                        style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold)
+                        appSettings.isHidden('home_current_balance')
+                            ? '********'
+                            : '${appSettings.localizeNumber(appSettings.getTotalBalance())} $curr',
+                        style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
                       ),
                     ],
                   ),
@@ -3238,7 +4136,12 @@ class _HomeScreenContentState extends State<HomeScreenContent> {
                           dropdownColor: Theme.of(context).cardColor,
                           decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8)),
                           items: List.generate(12, (i) => DropdownMenuItem(value: i + 1, child: Text(appSettings.getLocalizedMonth(i + 1)))),
-                          onChanged: (val) { if (val != null) { appSettings.setMonthYear(val, appSettings.selectedYear); setState(() {}); } },
+                          onChanged: (val) {
+                            if (val != null) {
+                              appSettings.setMonthYear(val, appSettings.selectedYear);
+                              setState(() {});
+                            }
+                          },
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -3248,7 +4151,12 @@ class _HomeScreenContentState extends State<HomeScreenContent> {
                           dropdownColor: Theme.of(context).cardColor,
                           decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8)),
                           items: years.map((y) => DropdownMenuItem(value: y, child: Text(appSettings.localizeNumber(y)))).toList(),
-                          onChanged: (val) { if (val != null) { appSettings.setMonthYear(appSettings.selectedMonthIndex, val); setState(() {}); } },
+                          onChanged: (val) {
+                            if (val != null) {
+                              appSettings.setMonthYear(appSettings.selectedMonthIndex, val);
+                              setState(() {});
+                            }
+                          },
                         ),
                       ),
                     ],
@@ -3259,7 +4167,12 @@ class _HomeScreenContentState extends State<HomeScreenContent> {
                     dropdownColor: Theme.of(context).cardColor,
                     decoration: InputDecoration(labelText: appSettings.translate('Year'), border: const OutlineInputBorder()),
                     items: years.map((y) => DropdownMenuItem(value: y, child: Text(appSettings.localizeNumber(y)))).toList(),
-                    onChanged: (val) { if (val != null) { appSettings.setMonthYear(appSettings.selectedMonthIndex, val); setState(() {}); } },
+                    onChanged: (val) {
+                      if (val != null) {
+                        appSettings.setMonthYear(appSettings.selectedMonthIndex, val);
+                        setState(() {});
+                      }
+                    },
                   ),
                 if (appSettings.timeFilter == 'Custom Range')
                   Row(
@@ -3280,15 +4193,16 @@ class _HomeScreenContentState extends State<HomeScreenContent> {
                             }
                           },
                           child: AbsorbPointer(
-                            child: Theme(
-                              data: Theme.of(context).copyWith(
-                                colorScheme: Theme.of(context).brightness == Brightness.dark
-                                    ? const ColorScheme.dark(primary: Color(0xFF10B981), surface: Color(0xFF1E293B))
-                                    : const ColorScheme.light(primary: Color(0xFF10B981), surface: Colors.white),
+                            child: TextField(
+                              controller: TextEditingController(
+                                text: appSettings.customStartDate != null
+                                    ? appSettings.localizeNumber(appSettings.customStartDate.toString().substring(0, 10))
+                                    : appSettings.translate('Start Date'),
                               ),
-                              child: TextField(
-                                controller: TextEditingController(text: appSettings.customStartDate != null ? appSettings.localizeNumber(appSettings.customStartDate.toString().substring(0, 10)) : appSettings.translate('Start Date')),
-                                decoration: InputDecoration(border: const OutlineInputBorder(), labelText: appSettings.translate('Start Date'), suffixIcon: const Icon(Icons.calendar_today, size: 18)),
+                              decoration: InputDecoration(
+                                border: const OutlineInputBorder(),
+                                labelText: appSettings.translate('Start Date'),
+                                suffixIcon: const Icon(Icons.calendar_today, size: 18),
                               ),
                             ),
                           ),
@@ -3311,15 +4225,16 @@ class _HomeScreenContentState extends State<HomeScreenContent> {
                             }
                           },
                           child: AbsorbPointer(
-                            child: Theme(
-                              data: Theme.of(context).copyWith(
-                                colorScheme: Theme.of(context).brightness == Brightness.dark
-                                    ? const ColorScheme.dark(primary: Color(0xFF10B981), surface: Color(0xFF1E293B))
-                                    : const ColorScheme.light(primary: Color(0xFF10B981), surface: Colors.white),
+                            child: TextField(
+                              controller: TextEditingController(
+                                text: appSettings.customEndDate != null
+                                    ? appSettings.localizeNumber(appSettings.customEndDate.toString().substring(0, 10))
+                                    : appSettings.translate('End Date'),
                               ),
-                              child: TextField(
-                                controller: TextEditingController(text: appSettings.customEndDate != null ? appSettings.localizeNumber(appSettings.customEndDate.toString().substring(0, 10)) : appSettings.translate('End Date')),
-                                decoration: InputDecoration(border: const OutlineInputBorder(), labelText: appSettings.translate('End Date'), suffixIcon: const Icon(Icons.calendar_today, size: 18)),
+                              decoration: InputDecoration(
+                                border: const OutlineInputBorder(),
+                                labelText: appSettings.translate('End Date'),
+                                suffixIcon: const Icon(Icons.calendar_today, size: 18),
                               ),
                             ),
                           ),
@@ -3349,8 +4264,10 @@ class _HomeScreenContentState extends State<HomeScreenContent> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              appSettings.isHidden('home_income') ? '********' : '${appSettings.localizeNumber(appSettings.getTotalIncome())} $curr', 
-                              style: const TextStyle(color: Colors.green, fontSize: 16, fontWeight: FontWeight.bold)
+                              appSettings.isHidden('home_income')
+                                  ? '********'
+                                  : '${appSettings.localizeNumber(appSettings.getTotalIncome())} $curr',
+                              style: const TextStyle(color: Colors.green, fontSize: 16, fontWeight: FontWeight.bold),
                             ),
                           ],
                         ),
@@ -3376,8 +4293,10 @@ class _HomeScreenContentState extends State<HomeScreenContent> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              appSettings.isHidden('home_expense') ? '********' : '${appSettings.localizeNumber(appSettings.getTotalExpense())} $curr', 
-                              style: const TextStyle(color: Colors.redAccent, fontSize: 16, fontWeight: FontWeight.bold)
+                              appSettings.isHidden('home_expense')
+                                  ? '********'
+                                  : '${appSettings.localizeNumber(appSettings.getTotalExpense())} $curr',
+                              style: const TextStyle(color: Colors.redAccent, fontSize: 16, fontWeight: FontWeight.bold),
                             ),
                           ],
                         ),
@@ -3388,17 +4307,25 @@ class _HomeScreenContentState extends State<HomeScreenContent> {
                 const SizedBox(height: 24),
                 Text(appSettings.translate('Quick Access'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                 const SizedBox(height: 12),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    _buildQuickAccessIcon(context, Icons.account_balance_wallet, appSettings.translate('Account'), const AccountsScreen()),
-                    _buildQuickAccessIcon(context, Icons.track_changes, appSettings.translate('Budget'), const BudgetScreen()),
-                    _buildQuickAccessIcon(context, Icons.category, appSettings.translate('Categories'), const CategoriesScreen()),
-                    _buildQuickAccessIcon(context, Icons.notifications_active, appSettings.translate('Reminder'), const RemindersScreen()),
-                    _buildQuickAccessIcon(context, Icons.repeat, appSettings.translate('Repeat'), const RepeatedTransactionsScreen()),
-                    _buildQuickAccessIcon(context, Icons.savings, appSettings.translate('Savings'), const SavingsScreen()),
-                    _buildQuickAccessIcon(context, Icons.shopping_cart, appSettings.translate('Shopping'), const FundShoppingScreen()),
-                  ],
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      _buildQuickAccessIcon(context, Icons.account_balance_wallet, appSettings.translate('Account'), const AccountsScreen()),
+                      const SizedBox(width: 12),
+                      _buildQuickAccessIcon(context, Icons.track_changes, appSettings.translate('Budget'), const BudgetScreen()),
+                      const SizedBox(width: 12),
+                      _buildQuickAccessIcon(context, Icons.category, appSettings.translate('Categories'), const CategoriesScreen()),
+                      const SizedBox(width: 12),
+                      _buildQuickAccessIcon(context, Icons.notifications_active, appSettings.translate('Reminder'), const RemindersScreen()),
+                      const SizedBox(width: 12),
+                      _buildQuickAccessIcon(context, Icons.repeat, appSettings.translate('Repeat'), const RepeatedTransactionsScreen()),
+                      const SizedBox(width: 12),
+                      _buildQuickAccessIcon(context, Icons.savings, appSettings.translate('Savings'), const SavingsScreen()),
+                      const SizedBox(width: 12),
+                      _buildQuickAccessIcon(context, Icons.shopping_cart, appSettings.translate('Shopping'), const FundShoppingScreen()),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 24),
                 Text(appSettings.translate('Recent Transactions'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
@@ -3464,7 +4391,7 @@ class LoanDebtScreen extends StatefulWidget {
 class _LoanDebtScreenState extends State<LoanDebtScreen> {
   String selectedFilter = 'All';
 
-  void _showAddEditLoanDialog(BuildContext context, {int? index, LoanItem? loan}) {
+  void _showAddEditLoanDialog(BuildContext context, {LoanItem? loan}) {
     String loanType = loan?.type ?? 'Given';
     final TextEditingController nameController = TextEditingController(text: loan?.personName ?? '');
     final TextEditingController amountController = TextEditingController(text: loan != null ? loan.amount.toString() : '');
@@ -3475,7 +4402,7 @@ class _LoanDebtScreenState extends State<LoanDebtScreen> {
         return StatefulBuilder(
           builder: (ctx, setStateModal) {
             return AlertDialog(
-              title: Text(appSettings.translate(index == null ? 'Add New Loan / Debt' : 'Edit Loan / Debt')),
+              title: Text(appSettings.translate(loan == null ? 'Add New Loan / Debt' : 'Edit Loan / Debt')),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -3499,9 +4426,16 @@ class _LoanDebtScreenState extends State<LoanDebtScreen> {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  TextField(controller: nameController, decoration: InputDecoration(labelText: appSettings.translate('Person Name'), border: const OutlineInputBorder())),
+                  TextField(
+                    controller: nameController,
+                    decoration: InputDecoration(labelText: appSettings.translate('Person Name'), border: const OutlineInputBorder()),
+                  ),
                   const SizedBox(height: 12),
-                  TextField(controller: amountController, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: appSettings.translate('Amount'), border: const OutlineInputBorder())),
+                  TextField(
+                    controller: amountController,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(labelText: appSettings.translate('Amount'), border: const OutlineInputBorder()),
+                  ),
                 ],
               ),
               actions: [
@@ -3510,16 +4444,16 @@ class _LoanDebtScreenState extends State<LoanDebtScreen> {
                   onPressed: () {
                     if (nameController.text.isNotEmpty && amountController.text.isNotEmpty) {
                       double amt = double.tryParse(amountController.text) ?? 0.0;
-                      if (index == null) {
+                      if (loan == null) {
                         appSettings.addLoan(LoanItem(
-                          id: DateTime.now().toString(),
-                          personName: nameController.text,
+                          id: DateTime.now().millisecondsSinceEpoch.toString(),
+                          personName: nameController.text.trim(),
                           amount: amt,
                           type: loanType,
                           date: DateTime.now(),
                         ));
                       } else {
-                        appSettings.updateLoan(index, nameController.text, amt, loanType);
+                        appSettings.updateLoanById(loan.id, nameController.text.trim(), amt, loanType);
                       }
                       Navigator.pop(ctx);
                       setState(() {});
@@ -3606,8 +4540,14 @@ class _LoanDebtScreenState extends State<LoanDebtScreen> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      appSettings.isHidden('loan_net_bal') ? '********' : '${appSettings.localizeNumber(appSettings.getNetBalance())} $curr', 
-                      style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold, color: Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black)
+                      appSettings.isHidden('loan_net_bal')
+                          ? '********'
+                          : '${appSettings.localizeNumber(appSettings.getNetBalance())} $curr',
+                      style: TextStyle(
+                        fontSize: 30,
+                        fontWeight: FontWeight.bold,
+                        color: Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black,
+                      ),
                     ),
                     const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Divider(color: Colors.grey)),
                     Row(
@@ -3615,11 +4555,22 @@ class _LoanDebtScreenState extends State<LoanDebtScreen> {
                       children: [
                         Column(
                           children: [
-                            Row(children: [const Icon(Icons.arrow_downward, size: 14, color: Colors.green), const SizedBox(width: 4), Text(appSettings.translate('Given'), style: const TextStyle(color: Colors.green, fontWeight: FontWeight.w600))]),
+                            Row(
+                              children: [
+                                const Icon(Icons.arrow_downward, size: 14, color: Colors.green),
+                                const SizedBox(width: 4),
+                                Text(appSettings.translate('Given'), style: const TextStyle(color: Colors.green, fontWeight: FontWeight.w600)),
+                              ],
+                            ),
                             const SizedBox(height: 4),
                             Row(
                               children: [
-                                Text(appSettings.isHidden('loan_given') ? '********' : '${appSettings.localizeNumber(appSettings.getTotalGiven())} $curr', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.green)),
+                                Text(
+                                  appSettings.isHidden('loan_given')
+                                      ? '********'
+                                      : '${appSettings.localizeNumber(appSettings.getTotalGiven())} $curr',
+                                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.green),
+                                ),
                                 const SizedBox(width: 4),
                                 InkWell(
                                   onTap: () => appSettings.toggleHide('loan_given'),
@@ -3632,11 +4583,22 @@ class _LoanDebtScreenState extends State<LoanDebtScreen> {
                         Container(height: 30, width: 1, color: Colors.grey),
                         Column(
                           children: [
-                            Row(children: [const Icon(Icons.arrow_upward, size: 14, color: Colors.redAccent), const SizedBox(width: 4), Text(appSettings.translate('Taken'), style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w600))]),
+                            Row(
+                              children: [
+                                const Icon(Icons.arrow_upward, size: 14, color: Colors.redAccent),
+                                const SizedBox(width: 4),
+                                Text(appSettings.translate('Taken'), style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w600)),
+                              ],
+                            ),
                             const SizedBox(height: 4),
                             Row(
                               children: [
-                                Text(appSettings.isHidden('loan_taken') ? '********' : '${appSettings.localizeNumber(appSettings.getTotalTaken())} $curr', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.redAccent)),
+                                Text(
+                                  appSettings.isHidden('loan_taken')
+                                      ? '********'
+                                      : '${appSettings.localizeNumber(appSettings.getTotalTaken())} $curr',
+                                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.redAccent),
+                                ),
                                 const SizedBox(width: 4),
                                 InkWell(
                                   onTap: () => appSettings.toggleHide('loan_taken'),
@@ -3693,14 +4655,20 @@ class _LoanDebtScreenState extends State<LoanDebtScreen> {
                                 backgroundColor: (isGiven ? Colors.green : Colors.red).withOpacity(0.2),
                                 child: Icon(isGiven ? Icons.arrow_upward : Icons.arrow_downward, color: isGiven ? Colors.green : Colors.red),
                               ),
-                              title: Text(loan.personName, style: TextStyle(fontWeight: FontWeight.bold, decoration: loan.isPaid ? TextDecoration.lineThrough : null)),
+                              title: Text(
+                                loan.personName,
+                                style: TextStyle(fontWeight: FontWeight.bold, decoration: loan.isPaid ? TextDecoration.lineThrough : null),
+                              ),
                               subtitle: Text('${appSettings.translate(loan.type)} - ${appSettings.localizeNumber(loan.date.toString().substring(0, 10))}'),
                               trailing: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Row(
                                     children: [
-                                      Text(hidden ? '********' : '$curr ${appSettings.localizeNumber(loan.amount)}', style: TextStyle(color: isGiven ? Colors.green : Colors.redAccent, fontWeight: FontWeight.bold)),
+                                      Text(
+                                        hidden ? '********' : '$curr ${appSettings.localizeNumber(loan.amount)}',
+                                        style: TextStyle(color: isGiven ? Colors.green : Colors.redAccent, fontWeight: FontWeight.bold),
+                                      ),
                                       const SizedBox(width: 4),
                                       InkWell(
                                         onTap: () => appSettings.toggleHide(hideKey),
@@ -3718,7 +4686,7 @@ class _LoanDebtScreenState extends State<LoanDebtScreen> {
                                   ),
                                   IconButton(
                                     icon: const Icon(Icons.edit, color: Colors.blueAccent, size: 20),
-                                    onPressed: () => _showAddEditLoanDialog(context, index: index, loan: loan),
+                                    onPressed: () => _showAddEditLoanDialog(context, loan: loan),
                                   ),
                                   IconButton(
                                     icon: const Icon(Icons.delete, color: Colors.redAccent, size: 20),
@@ -3728,7 +4696,7 @@ class _LoanDebtScreenState extends State<LoanDebtScreen> {
                                         isImportant: true,
                                         itemName: loan.personName,
                                         onDeleteConfirmed: () {
-                                          appSettings.removeLoan(index);
+                                          appSettings.removeLoanById(loan.id);
                                           setState(() {});
                                         },
                                       );
@@ -3766,11 +4734,15 @@ class _AllTransactionsScreenState extends State<AllTransactionsScreen> {
   String searchQuery = '';
   String filterType = 'All';
 
-  void _showAddEditTransactionDialog(BuildContext context, {int? index, TransactionItem? txn}) {
+  void _showAddEditTransactionDialog(BuildContext context, {TransactionItem? txn}) {
     String transactionType = txn?.type ?? 'Expense';
-    String selectedCategory = txn?.category ?? appSettings.categories[0];
-    String selectedAccount = txn?.account ?? appSettings.accounts.firstWhere((acc) => acc.isDefault, orElse: () => appSettings.accounts[0]).name;
-    
+    String selectedCategory = (txn != null && appSettings.categories.contains(txn.category))
+        ? txn.category
+        : appSettings.categories[0];
+    String selectedAccount = (txn != null && appSettings.accounts.any((a) => a.name == txn.account))
+        ? txn.account
+        : appSettings.accounts.firstWhere((acc) => acc.isDefault, orElse: () => appSettings.accounts[0]).name;
+
     final TextEditingController amountController = TextEditingController(text: txn != null ? txn.amount.toString() : '');
     final TextEditingController descController = TextEditingController(text: txn?.description ?? '');
 
@@ -3788,7 +4760,10 @@ class _AllTransactionsScreenState extends State<AllTransactionsScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(appSettings.translate(index == null ? 'Add New Transaction' : 'Edit Transaction'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                    Text(
+                      appSettings.translate(txn == null ? 'Add New Transaction' : 'Edit Transaction'),
+                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                    ),
                     const SizedBox(height: 16),
                     Row(
                       children: [
@@ -3818,10 +4793,10 @@ class _AllTransactionsScreenState extends State<AllTransactionsScreen> {
                         double accBal = appSettings.getAccountBalance(acc.name);
                         String popupHideKey = 'popup_acc_${acc.name}';
                         bool isHidden = appSettings.isHidden(popupHideKey);
-                        String displayBal = isHidden ? '৳ *****' : '৳ ${appSettings.localizeNumber(accBal)}';
+                        String displayBal = isHidden ? '${appSettings.currency} *****' : '${appSettings.currency} ${appSettings.localizeNumber(accBal)}';
 
                         return DropdownMenuItem(
-                          value: acc.name, 
+                          value: acc.name,
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
@@ -3850,7 +4825,9 @@ class _AllTransactionsScreenState extends State<AllTransactionsScreen> {
                           ),
                         );
                       }).toList(),
-                      onChanged: (val) { if (val != null) setStateModal(() => selectedAccount = val); },
+                      onChanged: (val) {
+                        if (val != null) setStateModal(() => selectedAccount = val);
+                      },
                     ),
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
@@ -3858,12 +4835,21 @@ class _AllTransactionsScreenState extends State<AllTransactionsScreen> {
                       dropdownColor: Theme.of(context).cardColor,
                       decoration: InputDecoration(labelText: appSettings.translate('Categories'), border: const OutlineInputBorder()),
                       items: appSettings.categories.map((cat) => DropdownMenuItem(value: cat, child: Text(appSettings.translate(cat)))).toList(),
-                      onChanged: (val) { if (val != null) setStateModal(() => selectedCategory = val); },
+                      onChanged: (val) {
+                        if (val != null) setStateModal(() => selectedCategory = val);
+                      },
                     ),
                     const SizedBox(height: 12),
-                    TextField(controller: amountController, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: appSettings.translate('Amount'), border: const OutlineInputBorder())),
+                    TextField(
+                      controller: amountController,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(labelText: appSettings.translate('Amount'), border: const OutlineInputBorder()),
+                    ),
                     const SizedBox(height: 12),
-                    TextField(controller: descController, decoration: InputDecoration(labelText: appSettings.translate('Description'), border: const OutlineInputBorder())),
+                    TextField(
+                      controller: descController,
+                      decoration: InputDecoration(labelText: appSettings.translate('Description'), border: const OutlineInputBorder()),
+                    ),
                     const SizedBox(height: 20),
                     SizedBox(
                       width: double.infinity,
@@ -3872,26 +4858,29 @@ class _AllTransactionsScreenState extends State<AllTransactionsScreen> {
                         onPressed: () {
                           if (amountController.text.isNotEmpty) {
                             double amount = double.tryParse(amountController.text) ?? 0.0;
-                            if (index == null) {
+                            if (txn == null) {
                               appSettings.addTransaction(TransactionItem(
-                                id: DateTime.now().toString(),
+                                id: DateTime.now().millisecondsSinceEpoch.toString(),
                                 type: transactionType,
                                 account: selectedAccount,
                                 category: selectedCategory,
                                 amount: amount,
-                                description: descController.text,
+                                description: descController.text.trim(),
                                 date: DateTime.now(),
                               ));
                             } else {
-                              appSettings.updateTransaction(index, TransactionItem(
-                                id: txn!.id,
-                                type: transactionType,
-                                account: selectedAccount,
-                                category: selectedCategory,
-                                amount: amount,
-                                description: descController.text,
-                                date: txn.date,
-                              ));
+                              appSettings.updateTransactionById(
+                                txn.id,
+                                TransactionItem(
+                                  id: txn.id,
+                                  type: transactionType,
+                                  account: selectedAccount,
+                                  category: selectedCategory,
+                                  amount: amount,
+                                  description: descController.text.trim(),
+                                  date: txn.date,
+                                ),
+                              );
                             }
                             Navigator.pop(ctx);
                             setState(() {});
@@ -4027,7 +5016,10 @@ class _AllTransactionsScreenState extends State<AllTransactionsScreen> {
                                 backgroundColor: (isIncome ? Colors.green : Colors.red).withOpacity(0.2),
                                 child: Icon(isIncome ? Icons.add : Icons.remove, color: isIncome ? Colors.green : Colors.red),
                               ),
-                              title: Text('${appSettings.translate(txn.category)} (${appSettings.translate(txn.account)})', style: const TextStyle(fontWeight: FontWeight.bold)),
+                              title: Text(
+                                '${appSettings.translate(txn.category)} (${appSettings.translate(txn.account)})',
+                                style: const TextStyle(fontWeight: FontWeight.bold),
+                              ),
                               subtitle: Text('${appSettings.translate(txn.description)}\n${appSettings.localizeNumber(txn.date.toString().substring(0, 16))}'),
                               isThreeLine: true,
                               trailing: Row(
@@ -4048,7 +5040,7 @@ class _AllTransactionsScreenState extends State<AllTransactionsScreen> {
                                   ),
                                   IconButton(
                                     icon: const Icon(Icons.edit, color: Colors.blueAccent, size: 20),
-                                    onPressed: () => _showAddEditTransactionDialog(context, index: index, txn: txn),
+                                    onPressed: () => _showAddEditTransactionDialog(context, txn: txn),
                                   ),
                                   IconButton(
                                     icon: const Icon(Icons.delete, color: Colors.redAccent, size: 20),
@@ -4058,7 +5050,7 @@ class _AllTransactionsScreenState extends State<AllTransactionsScreen> {
                                         isImportant: true,
                                         itemName: txn.category,
                                         onDeleteConfirmed: () {
-                                          appSettings.removeTransaction(index);
+                                          appSettings.removeTransactionById(txn.id);
                                           setState(() {});
                                         },
                                       );
@@ -4170,7 +5162,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                       onSelected: (val) {
                         setState(() {
                           currentFilterMode = 'This Month';
-                          appSettings.setTimeFilter('Month');
+                          appSettings.setTimeFilter('This Month');
                           appSettings.setMonthYear(DateTime.now().month, DateTime.now().year);
                         });
                       },
@@ -4212,7 +5204,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
                         dropdownColor: Theme.of(context).cardColor,
                         decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8)),
                         items: List.generate(12, (i) => DropdownMenuItem(value: i + 1, child: Text(appSettings.getLocalizedMonth(i + 1)))),
-                        onChanged: (val) { if (val != null) setState(() => appSettings.setMonthYear(val, appSettings.selectedYear)); },
+                        onChanged: (val) {
+                          if (val != null) setState(() => appSettings.setMonthYear(val, appSettings.selectedYear));
+                        },
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -4222,7 +5216,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
                         dropdownColor: Theme.of(context).cardColor,
                         decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8)),
                         items: years.map((y) => DropdownMenuItem(value: y, child: Text(appSettings.localizeNumber(y)))).toList(),
-                        onChanged: (val) { if (val != null) setState(() => appSettings.setMonthYear(appSettings.selectedMonthIndex, val)); },
+                        onChanged: (val) {
+                          if (val != null) setState(() => appSettings.setMonthYear(appSettings.selectedMonthIndex, val));
+                        },
                       ),
                     ),
                   ],
@@ -4233,7 +5229,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   dropdownColor: Theme.of(context).cardColor,
                   decoration: InputDecoration(labelText: appSettings.translate('Year'), border: const OutlineInputBorder()),
                   items: years.map((y) => DropdownMenuItem(value: y, child: Text(appSettings.localizeNumber(y)))).toList(),
-                  onChanged: (val) { if (val != null) setState(() => appSettings.setMonthYear(appSettings.selectedMonthIndex, val)); },
+                  onChanged: (val) {
+                    if (val != null) setState(() => appSettings.setMonthYear(appSettings.selectedMonthIndex, val));
+                  },
                 ),
               if (currentFilterMode == 'Custom Range')
                 Row(
@@ -4254,15 +5252,16 @@ class _ReportsScreenState extends State<ReportsScreen> {
                           }
                         },
                         child: AbsorbPointer(
-                          child: Theme(
-                            data: Theme.of(context).copyWith(
-                              colorScheme: Theme.of(context).brightness == Brightness.dark
-                                  ? const ColorScheme.dark(primary: Color(0xFF10B981), surface: Color(0xFF1E293B))
-                                  : const ColorScheme.light(primary: Color(0xFF10B981), surface: Colors.white),
+                          child: TextField(
+                            controller: TextEditingController(
+                              text: appSettings.customStartDate != null
+                                  ? appSettings.localizeNumber(appSettings.customStartDate.toString().substring(0, 10))
+                                  : appSettings.translate('Start Date'),
                             ),
-                            child: TextField(
-                              controller: TextEditingController(text: appSettings.customStartDate != null ? appSettings.localizeNumber(appSettings.customStartDate.toString().substring(0, 10)) : appSettings.translate('Start Date')),
-                              decoration: InputDecoration(border: const OutlineInputBorder(), labelText: appSettings.translate('Start Date'), suffixIcon: const Icon(Icons.calendar_today, size: 18)),
+                            decoration: InputDecoration(
+                              border: const OutlineInputBorder(),
+                              labelText: appSettings.translate('Start Date'),
+                              suffixIcon: const Icon(Icons.calendar_today, size: 18),
                             ),
                           ),
                         ),
@@ -4285,15 +5284,16 @@ class _ReportsScreenState extends State<ReportsScreen> {
                           }
                         },
                         child: AbsorbPointer(
-                          child: Theme(
-                            data: Theme.of(context).copyWith(
-                              colorScheme: Theme.of(context).brightness == Brightness.dark
-                                  ? const ColorScheme.dark(primary: Color(0xFF10B981), surface: Color(0xFF1E293B))
-                                  : const ColorScheme.light(primary: Color(0xFF10B981), surface: Colors.white),
+                          child: TextField(
+                            controller: TextEditingController(
+                              text: appSettings.customEndDate != null
+                                  ? appSettings.localizeNumber(appSettings.customEndDate.toString().substring(0, 10))
+                                  : appSettings.translate('End Date'),
                             ),
-                            child: TextField(
-                              controller: TextEditingController(text: appSettings.customEndDate != null ? appSettings.localizeNumber(appSettings.customEndDate.toString().substring(0, 10)) : appSettings.translate('End Date')),
-                              decoration: InputDecoration(border: const OutlineInputBorder(), labelText: appSettings.translate('End Date'), suffixIcon: const Icon(Icons.calendar_today, size: 18)),
+                            decoration: InputDecoration(
+                              border: const OutlineInputBorder(),
+                              labelText: appSettings.translate('End Date'),
+                              suffixIcon: const Icon(Icons.calendar_today, size: 18),
                             ),
                           ),
                         ),
@@ -4319,22 +5319,23 @@ class _ReportsScreenState extends State<ReportsScreen> {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    Text('${appSettings.translate('Budget:')} ${appSettings.isHidden('rep_budget_overview') ? '********' : appSettings.localizeNumber(budget)} $curr | ${appSettings.translate('Spent:')} ${appSettings.isHidden('rep_budget_overview') ? '********' : appSettings.localizeNumber(expense)} $curr', style: const TextStyle(color: Colors.grey, fontSize: 13)),
+                    Text(
+                      '${appSettings.translate('Budget:')} ${appSettings.isHidden('rep_budget_overview') ? '********' : appSettings.localizeNumber(budget)} $curr | ${appSettings.translate('Spent:')} ${appSettings.isHidden('rep_budget_overview') ? '********' : appSettings.localizeNumber(expense)} $curr',
+                      style: const TextStyle(color: Colors.grey, fontSize: 13),
+                    ),
                     const SizedBox(height: 8),
                     LinearProgressIndicator(value: progress, color: const Color(0xFF10B981), backgroundColor: Colors.white12),
                     const SizedBox(height: 16),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Row(
-                          children: [
-                            Text('${appSettings.translate('Total Income:')} ${appSettings.isHidden('rep_budget_overview') ? '********' : appSettings.localizeNumber(income)} $curr', style: const TextStyle(color: Colors.green, fontWeight: FontWeight.bold)),
-                          ],
+                        Text(
+                          '${appSettings.translate('Total Income:')} ${appSettings.isHidden('rep_budget_overview') ? '********' : appSettings.localizeNumber(income)} $curr',
+                          style: const TextStyle(color: Colors.green, fontWeight: FontWeight.bold),
                         ),
-                        Row(
-                          children: [
-                            Text('${appSettings.translate('Total Expense:')} ${appSettings.isHidden('rep_budget_overview') ? '********' : appSettings.localizeNumber(expense)} $curr', style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)),
-                          ],
+                        Text(
+                          '${appSettings.translate('Total Expense:')} ${appSettings.isHidden('rep_budget_overview') ? '********' : appSettings.localizeNumber(expense)} $curr',
+                          style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold),
                         ),
                       ],
                     ),
@@ -4349,7 +5350,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   TextButton.icon(
                     onPressed: () => setState(() => isSortedAscending = !isSortedAscending),
                     icon: const Icon(Icons.sort, size: 16, color: Color(0xFF10B981)),
-                    label: Text(isSortedAscending ? appSettings.translate('Sort: Low-High') : appSettings.translate('Sort: High-Low'), style: const TextStyle(fontSize: 12, color: Color(0xFF10B981))),
+                    label: Text(
+                      isSortedAscending ? appSettings.translate('Sort: Low-High') : appSettings.translate('Sort: High-Low'),
+                      style: const TextStyle(fontSize: 12, color: Color(0xFF10B981)),
+                    ),
                   ),
                 ],
               ),
@@ -4374,7 +5378,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
                             trailing: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Text(hidden ? '********' : '${appSettings.localizeNumber(catEntry.value)} $curr', style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)),
+                                Text(
+                                  hidden ? '********' : '${appSettings.localizeNumber(catEntry.value)} $curr',
+                                  style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold),
+                                ),
                                 const SizedBox(width: 8),
                                 InkWell(
                                   onTap: () => appSettings.toggleHide(hideKey),
@@ -4443,14 +5450,20 @@ class _PrivacySecurityScreenState extends State<PrivacySecurityScreen> {
                     subtitle: Text(appSettings.translate('Scan & unlock with camera')),
                     value: _faceLock,
                     activeColor: const Color(0xFF10B981),
-                    onChanged: (val) => setState(() { _faceLock = val; if (val) _noneLock = false; }),
+                    onChanged: (val) => setState(() {
+                      _faceLock = val;
+                      if (val) _noneLock = false;
+                    }),
                   ),
                   SwitchListTile(
                     title: Text(appSettings.translate('Fingerprint Sensor')),
                     subtitle: Text(appSettings.translate('Unlock using device fingerprint')),
                     value: _fingerprint,
                     activeColor: const Color(0xFF10B981),
-                    onChanged: (val) => setState(() { _fingerprint = val; if (val) _noneLock = false; }),
+                    onChanged: (val) => setState(() {
+                      _fingerprint = val;
+                      if (val) _noneLock = false;
+                    }),
                   ),
                   SwitchListTile(
                     title: Text(appSettings.translate('None (No Lock)')),
@@ -4459,7 +5472,12 @@ class _PrivacySecurityScreenState extends State<PrivacySecurityScreen> {
                     activeColor: const Color(0xFF10B981),
                     onChanged: (val) => setState(() {
                       _noneLock = val;
-                      if (val) { _faceLock = false; _fingerprint = false; _patternLock = false; _pinLock = false; }
+                      if (val) {
+                        _faceLock = false;
+                        _fingerprint = false;
+                        _patternLock = false;
+                        _pinLock = false;
+                      }
                     }),
                   ),
                   SwitchListTile(
@@ -4467,14 +5485,20 @@ class _PrivacySecurityScreenState extends State<PrivacySecurityScreen> {
                     subtitle: Text(appSettings.translate('Draw a secure pattern shape')),
                     value: _patternLock,
                     activeColor: const Color(0xFF10B981),
-                    onChanged: (val) => setState(() { _patternLock = val; if (val) _noneLock = false; }),
+                    onChanged: (val) => setState(() {
+                      _patternLock = val;
+                      if (val) _noneLock = false;
+                    }),
                   ),
                   SwitchListTile(
                     title: Text(appSettings.translate('PIN Code Lock')),
                     subtitle: Text(appSettings.translate('Use a 4-digit numeric code')),
                     value: _pinLock,
                     activeColor: const Color(0xFF10B981),
-                    onChanged: (val) => setState(() { _pinLock = val; if (val) _noneLock = false; }),
+                    onChanged: (val) => setState(() {
+                      _pinLock = val;
+                      if (val) _noneLock = false;
+                    }),
                   ),
                 ],
               ),
@@ -4509,7 +5533,10 @@ class _PrivacySecurityScreenState extends State<PrivacySecurityScreen> {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                style: ElevatedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
                 onPressed: () {
                   if (_pinController.text.length == 4 || _noneLock || !_pinLock) {
                     if (_pinLock) appSettings.updatePin(_pinController.text);
@@ -4605,14 +5632,21 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
               value: selectedSound,
               dropdownColor: Theme.of(context).cardColor,
               decoration: const InputDecoration(border: OutlineInputBorder()),
-              items: ['Default', 'App Chime', 'Custom from Device Memory'].map((s) => DropdownMenuItem(value: s, child: Text(appSettings.translate(s)))).toList(),
-              onChanged: (val) { if (val != null) setState(() => selectedSound = val); },
+              items: ['Default', 'App Chime', 'Custom from Device Memory']
+                  .map((s) => DropdownMenuItem(value: s, child: Text(appSettings.translate(s))))
+                  .toList(),
+              onChanged: (val) {
+                if (val != null) setState(() => selectedSound = val);
+              },
             ),
             const SizedBox(height: 30),
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                style: ElevatedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
                 onPressed: () {
                   appSettings.toggleNotification('daily', daily);
                   appSettings.toggleNotification('budget', budget);
@@ -4715,7 +5749,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   dropdownColor: Theme.of(context).cardColor,
                   decoration: InputDecoration(labelText: appSettings.translate('Gender'), border: const OutlineInputBorder()),
                   items: ['Male', 'Female', 'Other'].map((g) => DropdownMenuItem(value: g, child: Text(appSettings.translate(g)))).toList(),
-                  onChanged: (val) { if (val != null) setStateDialog(() => selectedGender = val); },
+                  onChanged: (val) {
+                    if (val != null) setStateDialog(() => selectedGender = val);
+                  },
                 ),
                 const SizedBox(height: 12),
                 GestureDetector(
@@ -4729,30 +5765,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     );
                     if (pickedDate != null) {
                       setStateDialog(() {
-                        String rawDate = "${pickedDate.day.toString().padLeft(2, '0')}-${pickedDate.month.toString().padLeft(2, '0')}-${pickedDate.year}";
+                        String rawDate =
+                            "${pickedDate.day.toString().padLeft(2, '0')}-${pickedDate.month.toString().padLeft(2, '0')}-${pickedDate.year}";
                         birthDate = appSettings.localizeNumber(rawDate);
                       });
                     }
                   },
                   child: AbsorbPointer(
-                    child: Theme(
-                      data: Theme.of(context).copyWith(
-                        colorScheme: Theme.of(context).brightness == Brightness.dark
-                            ? const ColorScheme.dark(primary: Color(0xFF10B981), surface: Color(0xFF1E293B))
-                            : const ColorScheme.light(primary: Color(0xFF10B981), surface: Colors.white),
-                      ),
-                      child: TextField(
-                        controller: TextEditingController(text: appSettings.localizeNumber(birthDate)),
-                        decoration: InputDecoration(labelText: appSettings.translate('Birth Date (DD-MM-YYYY)'), border: const OutlineInputBorder(), suffixIcon: const Icon(Icons.calendar_today)),
+                    child: TextField(
+                      controller: TextEditingController(text: appSettings.localizeNumber(birthDate)),
+                      decoration: InputDecoration(
+                        labelText: appSettings.translate('Birth Date (DD-MM-YYYY)'),
+                        border: const OutlineInputBorder(),
+                        suffixIcon: const Icon(Icons.calendar_today),
                       ),
                     ),
                   ),
                 ),
                 const SizedBox(height: 12),
                 TextField(
-                  controller: mobileC, 
-                  keyboardType: TextInputType.phone, 
-                  decoration: InputDecoration(labelText: appSettings.translate('Mobile Number'), border: const OutlineInputBorder())
+                  controller: mobileC,
+                  keyboardType: TextInputType.phone,
+                  decoration: InputDecoration(labelText: appSettings.translate('Mobile Number'), border: const OutlineInputBorder()),
                 ),
               ],
             ),
@@ -4804,7 +5838,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         radius: 35,
                         backgroundColor: Colors.white,
                         backgroundImage: appSettings.profileImagePath.isNotEmpty ? FileImage(File(appSettings.profileImagePath)) : null,
-                        child: appSettings.profileImagePath.isEmpty ? const Icon(Icons.person, size: 45, color: Color(0xFF10B981)) : null,
+                        child: appSettings.profileImagePath.isEmpty
+                            ? const Icon(Icons.person, size: 45, color: Color(0xFF10B981))
+                            : null,
                       ),
                       Positioned(
                         bottom: 0,
@@ -4825,9 +5861,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   const SizedBox(height: 4),
                   Text(appSettings.profileEmail, style: const TextStyle(color: Colors.white70, fontSize: 13)),
                   const SizedBox(height: 8),
-                  Text('${appSettings.translate('Gender')}: ${appSettings.translate(appSettings.profileGender)} | ${appSettings.translate('DOB')}: ${appSettings.localizeNumber(appSettings.profileBirthDate)}', style: const TextStyle(color: Colors.white70, fontSize: 11)),
+                  Text(
+                    '${appSettings.translate('Gender')}: ${appSettings.translate(appSettings.profileGender)} | ${appSettings.translate('DOB')}: ${appSettings.localizeNumber(appSettings.profileBirthDate)}',
+                    style: const TextStyle(color: Colors.white70, fontSize: 11),
+                  ),
                   const SizedBox(height: 4),
-                  Text('${appSettings.translate('Mobile')}: ${appSettings.localizeNumber(appSettings.profileMobile)}', style: const TextStyle(color: Colors.white70, fontSize: 11)),
+                  Text(
+                    '${appSettings.translate('Mobile')}: ${appSettings.localizeNumber(appSettings.profileMobile)}',
+                    style: const TextStyle(color: Colors.white70, fontSize: 11),
+                  ),
                   const SizedBox(height: 14),
                   ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
@@ -4903,7 +5945,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     final List<Widget> pages = [
       const HomeScreenContent(),
       const LoanDebtScreen(),
-      const AllTransactionsScreen(), 
+      const AllTransactionsScreen(),
       const ReportsScreen(),
       const ProfileScreen(),
     ];
