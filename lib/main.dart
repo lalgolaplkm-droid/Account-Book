@@ -4,7 +4,6 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() async {
@@ -1386,7 +1385,7 @@ class AccountBookApp extends StatelessWidget {
             primaryColor: const Color(0xFF38BDF8),
             cardColor: Colors.white,
             appBarTheme: const AppBarTheme(backgroundColor: Colors.white, foregroundColor: Colors.black),
-            dialogTheme: const DialogThemeData(backgroundColor: Colors.white, surfaceTintColor: Colors.white),
+            dialogTheme: const DialogTheme(backgroundColor: Colors.white, surfaceTintColor: Colors.white),
             bottomSheetTheme: const BottomSheetThemeData(backgroundColor: Colors.white, surfaceTintColor: Colors.white),
             elevatedButtonTheme: ElevatedButtonThemeData(
               style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF10B981), foregroundColor: Colors.white),
@@ -1398,7 +1397,7 @@ class AccountBookApp extends StatelessWidget {
             primaryColor: const Color(0xFF10B981),
             cardColor: const Color(0xFF1E293B),
             appBarTheme: const AppBarTheme(backgroundColor: Color(0xFF1E293B), foregroundColor: Colors.white),
-            dialogTheme: const DialogThemeData(backgroundColor: Color(0xFF1E293B), surfaceTintColor: Color(0xFF1E293B)),
+            dialogTheme: const DialogTheme(backgroundColor: Color(0xFF1E293B), surfaceTintColor: Color(0xFF1E293B)),
             bottomSheetTheme: const BottomSheetThemeData(backgroundColor: Color(0xFF1E293B), surfaceTintColor: Color(0xFF1E293B)),
             elevatedButtonTheme: ElevatedButtonThemeData(
               style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF10B981), foregroundColor: Colors.white),
@@ -1413,16 +1412,9 @@ class AccountBookApp extends StatelessWidget {
 
 // ----------------- Standard Paper Preview & Real File Export -----------------
 Future<File> _saveReportFile({required String ext, required String content}) async {
-  Directory? targetDir;
-  if (Platform.isAndroid) {
-    final downloads = Directory('/storage/emulated/0/Download');
-    if (await downloads.exists()) {
-      targetDir = downloads;
-    } else {
-      targetDir = await getExternalStorageDirectory() ?? await getApplicationDocumentsDirectory();
-    }
-  } else {
-    targetDir = await getApplicationDocumentsDirectory();
+  Directory targetDir = Directory('/storage/emulated/0/Download');
+  if (!await targetDir.exists()) {
+    targetDir = Directory.systemTemp;
   }
 
   final timestamp = DateTime.now().millisecondsSinceEpoch;
