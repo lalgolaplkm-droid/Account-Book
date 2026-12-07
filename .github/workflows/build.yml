@@ -9,7 +9,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout code
+        uses: actions/checkout@v4
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -23,13 +24,18 @@ jobs:
           flutter-version: '3.19.6'
           channel: 'stable'
 
-      - name: Clean & Get Dependencies
+      - name: Rebuild Android project & build APK
         run: |
-          flutter clean
+          mkdir -p /tmp/backup_project
+          cp -r lib /tmp/backup_project/lib
+          cp pubspec.yaml /tmp/backup_project/pubspec.yaml
+          rm -rf android ios web linux macos windows test .dart_tool build
+          flutter create -t app --project-name account_book --org com.example.accountbook .
+          rm -rf lib
+          cp -r /tmp/backup_project/lib lib
+          cp /tmp/backup_project/pubspec.yaml pubspec.yaml
           flutter pub get
-
-      - name: Build APK
-        run: flutter build apk --release
+          flutter build apk --release
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
