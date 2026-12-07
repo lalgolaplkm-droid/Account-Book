@@ -2067,9 +2067,9 @@ class ReportActionBar extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
         decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.12),
+          color: color.withOpacity(0.12),
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: color.withValues(alpha: 0.35)),
+          border: Border.all(color: color.withOpacity(0.35)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -2276,7 +2276,7 @@ class _PinLockScreenState extends State<PinLockScreen> {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: Theme.of(context).cardColor,
-                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 4)],
+                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 4)],
               ),
               child: Center(
                 child: Text(
@@ -2492,7 +2492,7 @@ class DashboardAnalyticsScreen extends StatelessWidget {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: color.withValues(alpha: 0.3)),
+        border: Border.all(color: color.withOpacity(0.3)),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -2508,7 +2508,7 @@ class DashboardAnalyticsScreen extends StatelessWidget {
             ),
           ),
           CircleAvatar(
-            backgroundColor: color.withValues(alpha: 0.15),
+            backgroundColor: color.withOpacity(0.15),
             child: Icon(icon, color: color),
           ),
         ],
@@ -2988,7 +2988,7 @@ class _CalculatorsScreenState extends State<CalculatorsScreen> with SingleTicker
                   style: ElevatedButton.styleFrom(
                     backgroundColor: b == '='
                         ? const Color(0xFF10B981)
-                        : (isOp ? const Color(0xFF38BDF8).withValues(alpha: 0.2) : Theme.of(context).cardColor),
+                        : (isOp ? const Color(0xFF38BDF8).withOpacity(0.2) : Theme.of(context).cardColor),
                     foregroundColor: b == '='
                         ? Colors.white
                         : (isOp ? const Color(0xFF0284C7) : null),
@@ -3049,7 +3049,7 @@ class _CalculatorsScreenState extends State<CalculatorsScreen> with SingleTicker
             decoration: BoxDecoration(
               color: Theme.of(context).cardColor,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.4)),
+              border: Border.all(color: const Color(0xFF10B981).withOpacity(0.4)),
             ),
             child: Column(
               children: [
@@ -3504,7 +3504,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
           bottomNavigationBar: Container(
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF1E293B) : Colors.white,
-              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 10, offset: const Offset(0, -2))],
+              boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.06), blurRadius: 10, offset: const Offset(0, -2))],
             ),
             child: SafeArea(
               child: Padding(
@@ -3566,7 +3566,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> with WidgetsBindingObse
         decoration: BoxDecoration(
           color: const Color(0xFF10B981),
           shape: BoxShape.circle,
-          boxShadow: [BoxShadow(color: const Color(0xFF10B981).withValues(alpha: 0.35), blurRadius: 8, offset: const Offset(0, 3))],
+          boxShadow: [BoxShadow(color: const Color(0xFF10B981).withOpacity(0.35), blurRadius: 8, offset: const Offset(0, 3))],
         ),
         child: const Icon(Icons.add, color: Colors.white, size: 26),
       ),
@@ -3655,7 +3655,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                   decoration: BoxDecoration(
                     color: isDark ? const Color(0xFF1E293B) : Colors.white,
                     borderRadius: BorderRadius.circular(20),
-                    boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 10)],
+                    boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 10)],
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -3716,7 +3716,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                             child: Container(
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF10B981).withValues(alpha: 0.1),
+                                color: const Color(0xFF10B981).withOpacity(0.1),
                                 borderRadius: BorderRadius.circular(14),
                               ),
                               child: Row(
@@ -3744,7 +3744,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                             child: Container(
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFEF4444).withValues(alpha: 0.1),
+                                color: const Color(0xFFEF4444).withOpacity(0.1),
                                 borderRadius: BorderRadius.circular(14),
                               ),
                               child: Row(
@@ -3831,7 +3831,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                       child: Row(
                         children: [
                           CircleAvatar(
-                            backgroundColor: (isInc ? const Color(0xFF10B981) : iconOpt.color).withValues(alpha: 0.15),
+                            backgroundColor: (isInc ? const Color(0xFF10B981) : iconOpt.color).withOpacity(0.15),
                             child: Icon(
                               isInc ? Icons.arrow_downward : iconOpt.icon,
                               color: isInc ? const Color(0xFF10B981) : iconOpt.color,
@@ -3888,7 +3888,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             CircleAvatar(
-              backgroundColor: color.withValues(alpha: 0.15),
+              backgroundColor: color.withOpacity(0.15),
               child: Icon(icon, color: color),
             ),
             const SizedBox(height: 8),
@@ -4141,7 +4141,7 @@ class _LoanScreenState extends State<LoanScreen> {
                 decoration: BoxDecoration(
                   color: isDark ? const Color(0xFF1E293B) : Colors.white,
                   borderRadius: BorderRadius.circular(18),
-                  boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 8)],
+                  boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 8)],
                 ),
                 child: Column(
                   children: [
@@ -4227,7 +4227,7 @@ class _LoanScreenState extends State<LoanScreen> {
                             margin: const EdgeInsets.only(bottom: 10),
                             child: ListTile(
                               leading: CircleAvatar(
-                                backgroundColor: (isGiven ? Colors.orange : Colors.purple).withValues(alpha: 0.15),
+                                backgroundColor: (isGiven ? Colors.orange : Colors.purple).withOpacity(0.15),
                                 child: Icon(
                                   isGiven ? Icons.call_made : Icons.call_received,
                                   color: isGiven ? Colors.orange : Colors.purple,
@@ -4297,7 +4297,7 @@ class _LoanScreenState extends State<LoanScreen> {
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
+        color: color.withOpacity(0.1),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
@@ -4542,7 +4542,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                             margin: const EdgeInsets.only(bottom: 10),
                             child: ListTile(
                               leading: CircleAvatar(
-                                backgroundColor: (isInc ? const Color(0xFF10B981) : iconOpt.color).withValues(alpha: 0.15),
+                                backgroundColor: (isInc ? const Color(0xFF10B981) : iconOpt.color).withOpacity(0.15),
                                 child: Icon(
                                   isInc ? Icons.arrow_downward : iconOpt.icon,
                                   color: isInc ? const Color(0xFF10B981) : iconOpt.color,
@@ -4790,7 +4790,7 @@ class ProfileScreen extends StatelessWidget {
                     children: [
                       CircleAvatar(
                         radius: 40,
-                        backgroundColor: const Color(0xFF10B981).withValues(alpha: 0.15),
+                        backgroundColor: const Color(0xFF10B981).withOpacity(0.15),
                         backgroundImage: appSettings.profileImagePath.isNotEmpty
                             ? FileImage(File(appSettings.profileImagePath))
                             : null,
@@ -4905,7 +4905,7 @@ class ProfileScreen extends StatelessWidget {
                   },
                   child: CircleAvatar(
                     radius: 36,
-                    backgroundColor: const Color(0xFF10B981).withValues(alpha: 0.15),
+                    backgroundColor: const Color(0xFF10B981).withOpacity(0.15),
                     backgroundImage: pickedImagePath.isNotEmpty ? FileImage(File(pickedImagePath)) : null,
                     child: pickedImagePath.isEmpty
                         ? const Icon(Icons.camera_alt, size: 28, color: Color(0xFF10B981))
@@ -5311,7 +5311,7 @@ class CategoriesScreen extends StatelessWidget {
                       color: isDark ? const Color(0xFF1E293B) : Colors.white,
                       child: ListTile(
                         leading: CircleAvatar(
-                          backgroundColor: iconOpt.color.withValues(alpha: 0.15),
+                          backgroundColor: iconOpt.color.withOpacity(0.15),
                           child: Icon(iconOpt.icon, color: iconOpt.color),
                         ),
                         title: Text(appSettings.translate(cat)),
@@ -5377,10 +5377,10 @@ class CategoriesScreen extends StatelessWidget {
                       child: Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: isSelected ? opt.color.withValues(alpha: 0.2) : Colors.transparent,
+                          color: isSelected ? opt.color.withOpacity(0.2) : Colors.transparent,
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
-                            color: isSelected ? opt.color : Colors.grey.withValues(alpha: 0.3),
+                            color: isSelected ? opt.color : Colors.grey.withOpacity(0.3),
                             width: isSelected ? 2 : 1,
                           ),
                         ),
@@ -5465,7 +5465,7 @@ class AccountsScreen extends StatelessWidget {
                       margin: const EdgeInsets.only(bottom: 10),
                       child: ListTile(
                         leading: CircleAvatar(
-                          backgroundColor: const Color(0xFF10B981).withValues(alpha: 0.15),
+                          backgroundColor: const Color(0xFF10B981).withOpacity(0.15),
                           child: Icon(
                             acc.type == 'Cash'
                                 ? Icons.money
@@ -5480,7 +5480,7 @@ class AccountsScreen extends StatelessWidget {
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF10B981).withValues(alpha: 0.15),
+                                  color: const Color(0xFF10B981).withOpacity(0.15),
                                   borderRadius: BorderRadius.circular(10),
                                 ),
                                 child: const Text('Default', style: TextStyle(fontSize: 10, color: Color(0xFF10B981), fontWeight: FontWeight.bold)),
@@ -6491,10 +6491,7 @@ void showAddTransactionModal(BuildContext context, {TransactionItem? existingTxn
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: txnType == 'Income' ? const Color(0xFF10B981) : const Color(0xFFEF4444),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                  ),
+                  style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
                   onPressed: () {
                     final amt = double.tryParse(amountCtrl.text.trim()) ?? 0.0;
                     if (amt > 0) {
@@ -6507,7 +6504,7 @@ void showAddTransactionModal(BuildContext context, {TransactionItem? existingTxn
                             account: selectedAcc,
                             category: selectedCat,
                             amount: amt,
-                            description: descCtrl.text.trim(),
+                            description: descCtrl.text.trim().isEmpty ? selectedCat : descCtrl.text.trim(),
                             date: existingTxn.date,
                             linkedLoanId: existingTxn.linkedLoanId,
                           ),
@@ -6520,7 +6517,7 @@ void showAddTransactionModal(BuildContext context, {TransactionItem? existingTxn
                             account: selectedAcc,
                             category: selectedCat,
                             amount: amt,
-                            description: descCtrl.text.trim(),
+                            description: descCtrl.text.trim().isEmpty ? selectedCat : descCtrl.text.trim(),
                             date: DateTime.now(),
                           ),
                         );
