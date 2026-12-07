@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -10,6 +11,19 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await appSettings.initPrefs();
   runApp(const AccountBookApp());
+}
+
+enum ReportKind {
+  loan,
+  transactions,
+  statement,
+  accounts,
+  budget,
+  categories,
+  shopping,
+  reminders,
+  repeated,
+  savings,
 }
 
 // ----------------- Models -----------------
@@ -21,6 +35,7 @@ class TransactionItem {
   double amount;
   String description;
   DateTime date;
+  final String? linkedLoanId;
 
   TransactionItem({
     required this.id,
@@ -30,6 +45,7 @@ class TransactionItem {
     required this.amount,
     required this.description,
     required this.date,
+    this.linkedLoanId,
   });
 
   Map<String, dynamic> toJson() => {
@@ -40,6 +56,7 @@ class TransactionItem {
         'amount': amount,
         'description': description,
         'date': date.toIso8601String(),
+        'linkedLoanId': linkedLoanId,
       };
 
   factory TransactionItem.fromJson(Map<String, dynamic> json) => TransactionItem(
@@ -50,6 +67,7 @@ class TransactionItem {
         amount: (json['amount'] as num?)?.toDouble() ?? 0.0,
         description: json['description'] ?? '',
         date: DateTime.tryParse(json['date'] ?? '') ?? DateTime.now(),
+        linkedLoanId: json['linkedLoanId']?.toString(),
       );
 }
 
@@ -57,7 +75,8 @@ class LoanItem {
   final String id;
   String personName;
   double amount;
-  String type;
+  String type; // 'Given' or 'Taken'
+  String account;
   DateTime date;
   bool isPaid;
 
@@ -66,6 +85,7 @@ class LoanItem {
     required this.personName,
     required this.amount,
     required this.type,
+    required this.account,
     required this.date,
     this.isPaid = false,
   });
@@ -75,6 +95,7 @@ class LoanItem {
         'personName': personName,
         'amount': amount,
         'type': type,
+        'account': account,
         'date': date.toIso8601String(),
         'isPaid': isPaid,
       };
@@ -84,6 +105,7 @@ class LoanItem {
         personName: json['personName'] ?? '',
         amount: (json['amount'] as num?)?.toDouble() ?? 0.0,
         type: json['type'] ?? 'Given',
+        account: json['account'] ?? 'Cash in Hand',
         date: DateTime.tryParse(json['date'] ?? '') ?? DateTime.now(),
         isPaid: json['isPaid'] ?? false,
       );
@@ -260,6 +282,7 @@ class AppSettingsNotifier extends ChangeNotifier {
   bool loanAlert = true;
   String notificationSound = 'Default';
 
+  // Global Auto-Hide: Default true (hidden) for every screen; auto-resets when navigating/returning
   final Map<String, bool> _screenHiddenMap = {};
 
   bool isScreenHidden(String screenKey) => _screenHiddenMap[screenKey] ?? true;
@@ -268,6 +291,13 @@ class AppSettingsNotifier extends ChangeNotifier {
     final current = _screenHiddenMap[screenKey] ?? true;
     _screenHiddenMap[screenKey] = !current;
     notifyListeners();
+  }
+
+  void resetAllHiddenAmounts() {
+    if (_screenHiddenMap.isNotEmpty) {
+      _screenHiddenMap.clear();
+      notifyListeners();
+    }
   }
 
   String formatAmount(dynamic amount, String screenKey, {String prefix = '', String suffix = ''}) {
@@ -327,6 +357,7 @@ class AppSettingsNotifier extends ChangeNotifier {
       personName: 'Rofiqul Islam',
       amount: 2000.0,
       type: 'Given',
+      account: 'Cash in Hand',
       date: DateTime.now(),
       isPaid: false,
     ),
@@ -354,6 +385,9 @@ class AppSettingsNotifier extends ChangeNotifier {
   List<ReminderModel> reminders = [
     ReminderModel(title: 'Electricity Bill', amount: 1200, dueDate: '15'),
   ];
+
+  String get defaultAccountName =>
+      accounts.firstWhere((acc) => acc.isDefault, orElse: () => accounts.first).name;
 
   Future<void> initPrefs() async {
     _prefs = await SharedPreferences.getInstance();
@@ -500,15 +534,23 @@ class AppSettingsNotifier extends ChangeNotifier {
     return str;
   }
 
-  String formatDateTimeDisplay(DateTime dt) {
+  String formatDateOnly(DateTime dt) {
     final datePart =
         '${dt.year.toString().padLeft(4, '0')}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
+    return localizeNumber(datePart);
+  }
+
+  String formatTimeOnly(DateTime dt) {
     int hour12 = dt.hour % 12;
     if (hour12 == 0) hour12 = 12;
     final period = dt.hour >= 12 ? 'PM' : 'AM';
     final timePart =
         '${hour12.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')} $period';
-    return localizeNumber('$datePart $timePart');
+    return localizeNumber(timePart);
+  }
+
+  String formatDateTimeDisplay(DateTime dt) {
+    return '${formatDateOnly(dt)} ${formatTimeOnly(dt)}';
   }
 
   String getLocalizedMonth(int monthIndex) {
@@ -550,6 +592,7 @@ class AppSettingsNotifier extends ChangeNotifier {
         case 'Current Balance': return 'বর্তমান ব্যালেন্স';
         case 'Total Balance': return 'বর্তমান ব্যালেন্স';
         case 'Net Balance': return 'বর্তমান ব্যালেন্স';
+        case 'Net Loan Balance': return 'নেট লোন ব্যালেন্স';
         case 'Month': return 'মাস';
         case 'Year': return 'বছর';
         case 'Income': return 'আয়';
@@ -677,6 +720,9 @@ class AppSettingsNotifier extends ChangeNotifier {
         case 'Person Name': return 'ব্যক্তির নাম';
         case 'Add New Loan / Debt': return 'নতুন লোন বা দেনা যোগ করুন';
         case 'Edit Loan / Debt': return 'লোন বা দেনা সম্পাদনা করুন';
+        case 'Select Account': return 'অ্যাকাউন্ট সিলেক্ট করুন';
+        case 'Print': return 'প্রিন্ট';
+        case 'Open': return 'ওপেন';
         default: return key;
       }
     } else if (_language == 'Arabic') {
@@ -691,6 +737,7 @@ class AppSettingsNotifier extends ChangeNotifier {
         case 'Current Balance': return 'الرصيد الحالي';
         case 'Total Balance': return 'الرصيد الحالي';
         case 'Net Balance': return 'الرصيد الحالي';
+        case 'Net Loan Balance': return 'صافي رصيد القروض';
         case 'Month': return 'شهر';
         case 'Year': return 'سنة';
         case 'Income': return 'إيرادات';
@@ -818,6 +865,9 @@ class AppSettingsNotifier extends ChangeNotifier {
         case 'Person Name': return 'اسم الشخص';
         case 'Add New Loan / Debt': return 'إضافة قرض / دين جديد';
         case 'Edit Loan / Debt': return 'تعديل القرض / الدين';
+        case 'Select Account': return 'اختر الحساب';
+        case 'Print': return 'طباعة';
+        case 'Open': return 'فتح';
         default: return key;
       }
     }
@@ -949,18 +999,56 @@ class AppSettingsNotifier extends ChangeNotifier {
     return balance;
   }
 
-  void addLoan(LoanItem loan) {
+  void addLoanWithAccount(LoanItem loan) {
     loans.insert(0, loan);
+    // Given -> money goes out from selected account (Expense); Taken -> money comes into selected account (Income)
+    final txnType = loan.type == 'Given' ? 'Expense' : 'Income';
+    final labelType = loan.type == 'Given' ? 'Loan Given' : 'Loan Taken';
+    transactions.insert(
+      0,
+      TransactionItem(
+        id: 'loan_txn_${loan.id}',
+        type: txnType,
+        account: loan.account,
+        category: 'Others',
+        amount: loan.amount,
+        description: '$labelType: ${loan.personName}',
+        date: loan.date,
+        linkedLoanId: loan.id,
+      ),
+    );
     _saveToPrefs();
     notifyListeners();
   }
 
-  void updateLoanById(String id, String personName, double amount, String type) {
+  void updateLoanWithAccount(String id, String personName, double amount, String type, String account) {
     final idx = loans.indexWhere((l) => l.id == id);
     if (idx != -1) {
+      final oldDate = loans[idx].date;
       loans[idx].personName = personName;
       loans[idx].amount = amount;
       loans[idx].type = type;
+      loans[idx].account = account;
+
+      final txnIdx = transactions.indexWhere((t) => t.linkedLoanId == id);
+      final txnType = type == 'Given' ? 'Expense' : 'Income';
+      final labelType = type == 'Given' ? 'Loan Given' : 'Loan Taken';
+      final updatedTxn = TransactionItem(
+        id: txnIdx != -1 ? transactions[txnIdx].id : 'loan_txn_$id',
+        type: txnType,
+        account: account,
+        category: 'Others',
+        amount: amount,
+        description: '$labelType: $personName',
+        date: txnIdx != -1 ? transactions[txnIdx].date : oldDate,
+        linkedLoanId: id,
+      );
+      if (txnIdx != -1) {
+        transactions[txnIdx] = updatedTxn;
+      } else {
+        transactions.insert(0, updatedTxn);
+      }
+
       _saveToPrefs();
       notifyListeners();
     }
@@ -968,6 +1056,7 @@ class AppSettingsNotifier extends ChangeNotifier {
 
   void removeLoanById(String id) {
     loans.removeWhere((l) => l.id == id);
+    transactions.removeWhere((t) => t.linkedLoanId == id);
     _saveToPrefs();
     notifyListeners();
   }
@@ -1194,6 +1283,11 @@ class AppSettingsNotifier extends ChangeNotifier {
         txn.account = name;
       }
     }
+    for (var loan in loans) {
+      if (loan.account == oldName) {
+        loan.account = name;
+      }
+    }
     _saveToPrefs();
     notifyListeners();
   }
@@ -1214,10 +1308,15 @@ class AppSettingsNotifier extends ChangeNotifier {
       if (wasDefault) {
         accounts[0].isDefault = true;
       }
-      String defaultAccName = accounts.firstWhere((acc) => acc.isDefault, orElse: () => accounts[0]).name;
+      String defaultAccName = defaultAccountName;
       for (var txn in transactions) {
         if (txn.account == deletedAccName) {
           txn.account = defaultAccName;
+        }
+      }
+      for (var loan in loans) {
+        if (loan.account == deletedAccName) {
+          loan.account = defaultAccName;
         }
       }
       _saveToPrefs();
@@ -1334,13 +1433,12 @@ class AppSettingsNotifier extends ChangeNotifier {
   void toggleShoppingCheck(int index) {
     shoppingList[index].isChecked = !shoppingList[index].isChecked;
     if (shoppingList[index].isChecked && shoppingList[index].amount > 0) {
-      String defaultAcc = accounts.firstWhere((acc) => acc.isDefault, orElse: () => accounts[0]).name;
       transactions.insert(
         0,
         TransactionItem(
           id: DateTime.now().millisecondsSinceEpoch.toString(),
           type: 'Expense',
-          account: defaultAcc,
+          account: defaultAccountName,
           category: categories.contains('Grocery') ? 'Grocery' : categories.first,
           amount: shoppingList[index].amount,
           description: 'Shopping: ${shoppingList[index].name}',
@@ -1422,15 +1520,236 @@ class AccountBookApp extends StatelessWidget {
   }
 }
 
-// ----------------- Standard Paper Preview & Real File Export -----------------
-Future<File> _saveReportFile({required String ext, required String content}) async {
+// ----------------- Page-Specific Report, Preview, Print & Real File Export -----------------
+const MethodChannel _fileChannel = MethodChannel('com.accountbook/open_file');
+const MethodChannel _printChannel = MethodChannel('com.accountbook/print');
+
+class _PageReportData {
+  final String title;
+  final String sectionTitle;
+  final List> summaryCards;
+  final List<String> headers;
+  final List<List<String>> rows;
+  final String filePrefix;
+
+  _PageReportData({
+    required this.title,
+    required this.sectionTitle,
+    required this.summaryCards,
+    required this.headers,
+    required this.rows,
+    required this.filePrefix,
+  });
+}
+
+_PageReportData _buildPageReportData(ReportKind kind) {
+  final curr = appSettings.currency;
+  String fmtAmt(double v) => '${appSettings.localizeNumber(v.toStringAsFixed(2))} $curr';
+
+  switch (kind) {
+    case ReportKind.loan:
+      final given = appSettings.getTotalGiven();
+      final taken = appSettings.getTotalTaken();
+      final net = appSettings.getLoanCurrentBalance();
+      return _PageReportData(
+        title: appSettings.translate('Loan & Debt'),
+        sectionTitle: appSettings.translate('Loan List'),
+        filePrefix: 'Loan_Report',
+        summaryCards: [
+          {'label': appSettings.translate('Total Loan Given'), 'value': fmtAmt(given)},
+          {'label': appSettings.translate('Total Loan Taken'), 'value': fmtAmt(taken)},
+          {'label': appSettings.translate('Net Loan Balance'), 'value': fmtAmt(net)},
+        ],
+        headers: [
+          'Person Name',
+          'Type',
+          'Linked Account',
+          'Amount',
+          'Date',
+          'Time',
+        ],
+        rows: appSettings.loans.map((l) {
+          final typeLabel = l.type == 'Given' ? 'Given' : 'Taken';
+          return [
+            l.personName,
+            typeLabel,
+            l.account,
+            fmtAmt(l.amount),
+            appSettings.formatDateOnly(l.date),
+            appSettings.formatTimeOnly(l.date),
+          ];
+        }).toList(),
+      );
+
+    case ReportKind.transactions:
+      final txns = appSettings.transactions;
+      return _PageReportData(
+        title: appSettings.translate('All Transactions'),
+        sectionTitle: appSettings.translate('Transactions'),
+        filePrefix: 'Transactions_Report',
+        summaryCards: const [],
+        headers: [
+          'Date',
+          'Time',
+          'Account',
+          'Category / Note',
+          'Type',
+          'Amount',
+        ],
+        rows: txns.map((t) {
+          final cashFlowType = t.type == 'Income' ? 'Cash In' : 'Cash Out';
+          final catNote = t.description.isEmpty
+              ? appSettings.translate(t.category)
+              : '${appSettings.translate(t.category)} / ${t.description}';
+          return [
+            appSettings.formatDateOnly(t.date),
+            appSettings.formatTimeOnly(t.date),
+            t.account,
+            catNote,
+            cashFlowType,
+            fmtAmt(t.amount),
+          ];
+        }).toList(),
+      );
+
+    case ReportKind.statement:
+      final txns = appSettings.getFilteredTransactions();
+      final income = appSettings.getTotalIncome();
+      final expense = appSettings.getTotalExpense();
+      final balance = appSettings.getCurrentBalance();
+      return _PageReportData(
+        title: '${appSettings.translate('Report')} / Account Statement',
+        sectionTitle: 'Statement Entries',
+        filePrefix: 'Account_Statement',
+        summaryCards: [
+          {'label': appSettings.translate('Income'), 'value': fmtAmt(income)},
+          {'label': appSettings.translate('Expense'), 'value': fmtAmt(expense)},
+          {'label': appSettings.translate('Current Balance'), 'value': fmtAmt(balance)},
+        ],
+        headers: [
+          'Date',
+          'Time',
+          'Account',
+          'Category / Note',
+          'Type',
+          'Amount',
+        ],
+        rows: txns.map((t) {
+          final catNote = t.description.isEmpty
+              ? appSettings.translate(t.category)
+              : '${appSettings.translate(t.category)} - ${t.description}';
+          return [
+            appSettings.formatDateOnly(t.date),
+            appSettings.formatTimeOnly(t.date),
+            t.account,
+            catNote,
+            t.type,
+            fmtAmt(t.amount),
+          ];
+        }).toList(),
+      );
+
+    case ReportKind.accounts:
+      return _PageReportData(
+        title: appSettings.translate('Accounts'),
+        sectionTitle: appSettings.translate('Accounts'),
+        filePrefix: 'Accounts_Report',
+        summaryCards: [
+          {'label': appSettings.translate('Current Balance'), 'value': fmtAmt(appSettings.getCurrentBalance())},
+        ],
+        headers: ['Account Name', 'Type', 'Details', 'Balance'],
+        rows: appSettings.accounts.map((a) {
+          return [a.name, a.type, a.details, fmtAmt(appSettings.getAccountBalance(a.name))];
+        }).toList(),
+      );
+
+    case ReportKind.budget:
+      return _PageReportData(
+        title: appSettings.translate('Budget'),
+        sectionTitle: appSettings.translate('Budget'),
+        filePrefix: 'Budget_Report',
+        summaryCards: [
+          {'label': appSettings.translate('Total Expense'), 'value': fmtAmt(appSettings.getTotalExpense())},
+        ],
+        headers: ['Category', 'Budget Amount'],
+        rows: appSettings.budgets.map((b) => [b.category, fmtAmt(b.amount)]).toList(),
+      );
+
+    case ReportKind.categories:
+      return _PageReportData(
+        title: appSettings.translate('Categories'),
+        sectionTitle: appSettings.translate('Categories'),
+        filePrefix: 'Categories_Report',
+        summaryCards: const [],
+        headers: ['#', 'Category Name'],
+        rows: List.generate(
+          appSettings.categories.length,
+          (i) => ['${i + 1}', appSettings.categories[i]],
+        ),
+      );
+
+    case ReportKind.shopping:
+      return _PageReportData(
+        title: appSettings.translate('Shopping'),
+        sectionTitle: appSettings.translate('Shopping'),
+        filePrefix: 'Shopping_Report',
+        summaryCards: const [],
+        headers: ['Item Name', 'Amount', 'Status'],
+        rows: appSettings.shoppingList
+            .map((s) => [s.name, fmtAmt(s.amount), s.isChecked ? 'Done' : 'Pending'])
+            .toList(),
+      );
+
+    case ReportKind.reminders:
+      return _PageReportData(
+        title: appSettings.translate('Reminder'),
+        sectionTitle: appSettings.translate('Reminder'),
+        filePrefix: 'Reminders_Report',
+        summaryCards: const [],
+        headers: ['Title', 'Amount', 'Due Day'],
+        rows: appSettings.reminders
+            .map((r) => [r.title, fmtAmt(r.amount), 'Day ${r.dueDate}'])
+            .toList(),
+      );
+
+    case ReportKind.repeated:
+      return _PageReportData(
+        title: appSettings.translate('Repeat'),
+        sectionTitle: appSettings.translate('Repeat'),
+        filePrefix: 'Repeated_Report',
+        summaryCards: const [],
+        headers: ['Title', 'Amount', 'Day of Month'],
+        rows: appSettings.repeatedTransactions
+            .map((r) => [r.title, fmtAmt(r.amount), 'Day ${r.frequency}'])
+            .toList(),
+      );
+
+    case ReportKind.savings:
+      return _PageReportData(
+        title: appSettings.translate('Savings'),
+        sectionTitle: appSettings.translate('Savings'),
+        filePrefix: 'Savings_Report',
+        summaryCards: const [],
+        headers: ['Goal Title', 'Saved Amount', 'Target Amount'],
+        rows: appSettings.savingsList
+            .map((s) => [s.title, fmtAmt(s.currentAmount), fmtAmt(s.targetAmount)])
+            .toList(),
+      );
+  }
+}
+
+Future<File> _saveReportFile({
+  required String ext,
+  required String content,
+  required String prefix,
+}) async {
   Directory targetDir = Directory('/storage/emulated/0/Download');
   if (!await targetDir.exists()) {
     targetDir = Directory.systemTemp;
   }
 
   final timestamp = DateTime.now().millisecondsSinceEpoch;
-  final file = File('${targetDir.path}/AccountBook_Report_$timestamp.$ext');
+  final file = File('${targetDir.path}/${prefix}_$timestamp.$ext');
   await file.writeAsString(content, flush: true);
   return file;
 }
@@ -1440,7 +1759,22 @@ String _sanitizePdfText(String input) {
   return asciiOnly.replaceAll('\\', '\\\\').replaceAll('(', '\\(').replaceAll(')', '\\)');
 }
 
-Future<File> _saveRealPdfReport() async {
+String _buildPlainTextForPrint(_PageReportData data, String generatedAt) {
+  final buf = StringBuffer();
+  buf.writeln('${appSettings.getAppTitle()} - ${data.title}');
+  buf.writeln('Holder: ${appSettings.profileName} | Generated: $generatedAt');
+  for (final c in data.summaryCards) {
+    buf.writeln('${c['label']}: ${c['value']}');
+  }
+  buf.writeln('----------------------------------------------------');
+  buf.writeln(data.headers.join(' | '));
+  for (final r in data.rows) {
+    buf.writeln(r.join(' | '));
+  }
+  return buf.toString();
+}
+
+Future<File> _saveRealPdfReport(_PageReportData data) async {
   Directory targetDir = Directory('/storage/emulated/0/Download');
   if (!await targetDir.exists()) {
     targetDir = Directory.systemTemp;
@@ -1449,15 +1783,13 @@ Future<File> _saveRealPdfReport() async {
   final now = DateTime.now();
   final generatedText = appSettings.formatDateTimeDisplay(now);
   final lines = <String>[
-    'Account Book - Financial Statement',
-    'Holder: ${appSettings.profileName} | Report Generated: $generatedText',
-    'Income: ${appSettings.getTotalIncome()} ${appSettings.currency} | Expense: ${appSettings.getTotalExpense()} ${appSettings.currency} | Balance: ${appSettings.getCurrentBalance()} ${appSettings.currency}',
+    '${appSettings.getAppTitle()} - ${data.title}',
+    'Holder: ${appSettings.profileName} | Generated: $generatedText',
+    if (data.summaryCards.isNotEmpty)
+      data.summaryCards.map((c) => '${c['label']}: ${c['value']}').join(' | '),
     '----------------------------------------------------------------',
-    ...appSettings.transactions.map((t) {
-      final txnTime = appSettings.formatDateTimeDisplay(t.date);
-      final desc = t.description.isEmpty ? t.category : '${t.category} - ${t.description}';
-      return '$txnTime | ${t.type} | $desc | ${t.amount.toStringAsFixed(2)} ${appSettings.currency}';
-    }),
+    data.headers.join(' | '),
+    ...data.rows.map((r) => r.join(' | ')),
   ];
 
   final streamBuf = StringBuffer();
@@ -1503,30 +1835,202 @@ Future<File> _saveRealPdfReport() async {
   pdfBuf.writeln('%%EOF');
 
   final timestamp = now.millisecondsSinceEpoch;
-  final file = File('${targetDir.path}/AccountBook_Report_$timestamp.pdf');
+  final file = File('${targetDir.path}/${data.filePrefix}_$timestamp.pdf');
   await file.writeAsBytes(latin1.encode(pdfBuf.toString()), flush: true);
   return file;
 }
 
-String _buildCsvReport() {
+String _csvCell(String v) {
+  final clean = v.replaceAll('\r', ' ').replaceAll('\n', ' ').replaceAll('"', '""');
+  return '"$clean"';
+}
+
+String _buildCsvReportForPage(_PageReportData data) {
   final buffer = StringBuffer();
-  buffer.writeln('Transaction Date & Time,Type,Account,Category,Amount,Description');
-  for (final t in appSettings.transactions) {
-    final cleanDesc = t.description.replaceAll(',', ' ').replaceAll('\n', ' ');
-    final txnDateTime = appSettings.formatDateTimeDisplay(t.date).replaceAll(',', ' ');
-    buffer.writeln('$txnDateTime,${t.type},${t.account},${t.category},${t.amount},$cleanDesc');
+  buffer.writeln(data.headers.map(_csvCell).join(','));
+  for (final row in data.rows) {
+    buffer.writeln(row.map(_csvCell).join(','));
+  }
+  if (data.summaryCards.isNotEmpty) {
+    buffer.writeln('');
+    for (final c in data.summaryCards) {
+      buffer.writeln('${_csvCell(c['label'] ?? '')},${_csvCell(c['value'] ?? '')}');
+    }
   }
   buffer.writeln('');
-  buffer.writeln('Summary,Total Income,${appSettings.getTotalIncome()}');
-  buffer.writeln('Summary,Total Expense,${appSettings.getTotalExpense()}');
-  buffer.writeln('Summary,${appSettings.translate('Current Balance')},${appSettings.getCurrentBalance()}');
-  buffer.writeln('Report Generated At,${appSettings.formatDateTimeDisplay(DateTime.now()).replaceAll(',', ' ')}');
+  buffer.writeln('Generated At,${_csvCell(appSettings.formatDateTimeDisplay(DateTime.now()))}');
   return buffer.toString();
 }
 
-void _openA4ReportPreview(BuildContext context) {
-  final txns = appSettings.getFilteredTransactions();
-  final curr = appSettings.currency;
+Future<void> _openSavedFile(BuildContext context, File file) async {
+  try {
+    await _fileChannel.invokeMethod('openFile', {
+      'path': file.path,
+      'mimeType': file.path.endsWith('.pdf') ? 'application/pdf' : 'text/csv',
+    });
+  } catch (_) {
+    if (!context.mounted) return;
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('File Location'),
+        content: Text('Saved at:\n${file.path}'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
+        ],
+      ),
+    );
+  }
+}
+
+void _showDownloadPopupWithOpen(BuildContext context, File file, String label) {
+  ScaffoldMessenger.of(context).hideCurrentSnackBar();
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      duration: const Duration(seconds: 7),
+      behavior: SnackBarBehavior.floating,
+      content: Row(
+        children: [
+          const Icon(Icons.check_circle, color: Color(0xFF10B981), size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              '$label saved',
+              style: const TextStyle(fontWeight: FontWeight.w600),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          TextButton(
+            onPressed: () {
+              ScaffoldMessenger.of(context).hideCurrentSnackBar();
+              _openSavedFile(context, file);
+            },
+            child: Text(
+              appSettings.translate('Open'),
+              style: const TextStyle(color: Color(0xFF38BDF8), fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+Future<void> _triggerSystemPrint(BuildContext context, _PageReportData data, String generatedAt) async {
+  try {
+    final pdfFile = await _saveRealPdfReport(data);
+    await _printChannel.invokeMethod('printPdf', {
+      'path': pdfFile.path,
+      'title': data.title,
+      'text': _buildPlainTextForPrint(data, generatedAt),
+    });
+  } catch (_) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Print service ready — connect native print handler if needed')),
+    );
+  }
+}
+
+Widget _buildSharedReportPaper(_PageReportData data, String generatedAt) {
+  return Container(
+    width: double.infinity,
+    constraints: const BoxConstraints(minHeight: 520),
+    padding: const EdgeInsets.all(18),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(4),
+      boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 10)],
+    ),
+    child: DefaultTextStyle(
+      style: const TextStyle(color: Colors.black87, fontSize: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${appSettings.getAppTitle()} - ${data.title}',
+                style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: Colors.black),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                'Account Holder: ${appSettings.profileName}',
+                style: const TextStyle(fontSize: 11, color: Colors.black54),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                'Generated: $generatedAt',
+                style: const TextStyle(fontSize: 10, color: Colors.black45),
+              ),
+            ],
+          ),
+          const Divider(thickness: 1.2, height: 20, color: Colors.black26),
+          if (data.summaryCards.isNotEmpty) ...[
+            Row(
+              children: data.summaryCards.map((card) {
+                return Expanded(
+                  child: Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(border: Border.all(color: Colors.black26)),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(card['label'] ?? '', style: const TextStyle(fontSize: 10, color: Colors.black54)),
+                        const SizedBox(height: 2),
+                        Text(
+                          card['value'] ?? '',
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Colors.black),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 16),
+          ],
+          Text(data.sectionTitle, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.black)),
+          const SizedBox(height: 8),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Table(
+              border: TableBorder.all(color: Colors.black26, width: 0.8),
+              defaultColumnWidth: const IntrinsicColumnWidth(),
+              children: [
+                TableRow(
+                  decoration: const BoxDecoration(color: Color(0xFFF3F4F6)),
+                  children: data.headers
+                      .map((h) => Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                            child: Text(h, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Colors.black)),
+                          ))
+                      .toList(),
+                ),
+                ...data.rows.map(
+                  (row) => TableRow(
+                    children: row
+                        .map((cell) => Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                              child: Text(cell, style: const TextStyle(fontSize: 10, color: Colors.black87)),
+                            ))
+                        .toList(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+void _openPageReportPreview(BuildContext context, ReportKind kind) {
+  final data = _buildPageReportData(kind);
   final generatedAt = appSettings.formatDateTimeDisplay(DateTime.now());
 
   showDialog(
@@ -1543,9 +2047,20 @@ void _openA4ReportPreview(BuildContext context) {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
-                    'Report Preview',
-                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+                  Expanded(
+                    child: Text(
+                      '${data.title} - Preview',
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => _triggerSystemPrint(context, data, generatedAt),
+                    icon: const Icon(Icons.print, color: Color(0xFF38BDF8), size: 18),
+                    label: Text(
+                      appSettings.translate('Print'),
+                      style: const TextStyle(color: Color(0xFF38BDF8), fontWeight: FontWeight.bold),
+                    ),
                   ),
                   IconButton(
                     icon: const Icon(Icons.close, color: Colors.white),
@@ -1557,132 +2072,7 @@ void _openA4ReportPreview(BuildContext context) {
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(12),
-                child: Container(
-                  width: double.infinity,
-                  constraints: const BoxConstraints(minHeight: 520),
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(4),
-                    boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 10)],
-                  ),
-                  child: DefaultTextStyle(
-                    style: const TextStyle(color: Colors.black87, fontSize: 12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              appSettings.getAppTitle(),
-                              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.black),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'Account Holder: ${appSettings.profileName}',
-                              style: const TextStyle(fontSize: 11, color: Colors.black54),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'Generated: $generatedAt',
-                              style: const TextStyle(fontSize: 10, color: Colors.black45),
-                            ),
-                          ],
-                        ),
-                        const Divider(thickness: 1.2, height: 20, color: Colors.black26),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Container(
-                                padding: const EdgeInsets.all(8),
-                                decoration: BoxDecoration(border: Border.all(color: Colors.black26)),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(appSettings.translate('Income'), style: const TextStyle(fontSize: 10, color: Colors.black54)),
-                                    const SizedBox(height: 2),
-                                    Text('${appSettings.localizeNumber(appSettings.getTotalIncome())} $curr', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.green)),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Container(
-                                padding: const EdgeInsets.all(8),
-                                decoration: BoxDecoration(border: Border.all(color: Colors.black26)),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(appSettings.translate('Expense'), style: const TextStyle(fontSize: 10, color: Colors.black54)),
-                                    const SizedBox(height: 2),
-                                    Text('${appSettings.localizeNumber(appSettings.getTotalExpense())} $curr', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.red)),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Container(
-                                padding: const EdgeInsets.all(8),
-                                decoration: BoxDecoration(border: Border.all(color: Colors.black26)),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(appSettings.translate('Current Balance'), style: const TextStyle(fontSize: 10, color: Colors.black54)),
-                                    const SizedBox(height: 2),
-                                    Text('${appSettings.localizeNumber(appSettings.getCurrentBalance())} $curr', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.black)),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-                        const Text('Statement Entries', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.black)),
-                        const SizedBox(height: 8),
-                        Table(
-                          border: TableBorder.all(color: Colors.black26, width: 0.8),
-                          columnWidths: const {
-                            0: FlexColumnWidth(1.8),
-                            1: FlexColumnWidth(2),
-                            2: FlexColumnWidth(1.1),
-                            3: FlexColumnWidth(1.5),
-                          },
-                          children: [
-                            const TableRow(
-                              decoration: BoxDecoration(color: Color(0xFFF3F4F6)),
-                              children: [
-                                Padding(padding: EdgeInsets.all(6), child: Text('Date & Time', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11))),
-                                Padding(padding: EdgeInsets.all(6), child: Text('Category / Note', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11))),
-                                Padding(padding: EdgeInsets.all(6), child: Text('Type', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11))),
-                                Padding(padding: EdgeInsets.all(6), child: Text('Amount', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11), textAlign: TextAlign.right)),
-                              ],
-                            ),
-                            ...txns.map(
-                              (t) => TableRow(
-                                children: [
-                                  Padding(padding: const EdgeInsets.all(6), child: Text(appSettings.formatDateTimeDisplay(t.date), style: const TextStyle(fontSize: 10))),
-                                  Padding(padding: const EdgeInsets.all(6), child: Text('${appSettings.translate(t.category)}${t.description.isNotEmpty ? ' - ${appSettings.translate(t.description)}' : ''}', style: const TextStyle(fontSize: 10))),
-                                  Padding(padding: const EdgeInsets.all(6), child: Text(t.type, style: const TextStyle(fontSize: 10))),
-                                  Padding(
-                                    padding: const EdgeInsets.all(6),
-                                    child: Text(
-                                      '${appSettings.localizeNumber(t.amount)} $curr',
-                                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600),
-                                      textAlign: TextAlign.right,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+                child: _buildSharedReportPaper(data, generatedAt),
               ),
             ),
           ],
@@ -1692,9 +2082,9 @@ void _openA4ReportPreview(BuildContext context) {
   );
 }
 
-void showStandardDownloadMenu(BuildContext context, Offset offset) {
+void showPageDownloadMenu(BuildContext context, Offset offset, ReportKind kind) {
   String lang = appSettings.language;
-  String previewText = lang == 'Bangla' ? 'প্রিভিউ' : (lang == 'Arabic' ? 'معاينة' : 'Preview');
+  String previewText = lang == 'Bangla' ? 'প্রিভিউ ও প্রিন্ট' : (lang == 'Arabic' ? 'معاينة وطباعة' : 'Preview & Print');
   String pdfText = lang == 'Bangla' ? 'পিডিএফ (PDF) ডাউনলোড' : (lang == 'Arabic' ? 'تحميل PDF' : 'Download PDF');
   String excelText = lang == 'Bangla' ? 'এক্সেল (CSV) ডাউনলোড' : (lang == 'Arabic' ? 'تحميل Excel (CSV)' : 'Download Excel (CSV)');
 
@@ -1735,15 +2125,19 @@ void showStandardDownloadMenu(BuildContext context, Offset offset) {
     ],
   ).then((value) async {
     if (value == null || !context.mounted) return;
+    final data = _buildPageReportData(kind);
+
     if (value == 'preview') {
-      _openA4ReportPreview(context);
+      _openPageReportPreview(context, kind);
     } else if (value == 'excel') {
       try {
-        final file = await _saveReportFile(ext: 'csv', content: _buildCsvReport());
-        if (!context.mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Excel (CSV) saved: ${file.path}')),
+        final file = await _saveReportFile(
+          ext: 'csv',
+          content: _buildCsvReportForPage(data),
+          prefix: data.filePrefix,
         );
+        if (!context.mounted) return;
+        _showDownloadPopupWithOpen(context, file, 'Excel (CSV)');
       } catch (e) {
         if (!context.mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1752,11 +2146,9 @@ void showStandardDownloadMenu(BuildContext context, Offset offset) {
       }
     } else if (value == 'pdf') {
       try {
-        final file = await _saveRealPdfReport();
+        final file = await _saveRealPdfReport(data);
         if (!context.mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('PDF saved: ${file.path}')),
-        );
+        _showDownloadPopupWithOpen(context, file, 'PDF');
       } catch (e) {
         if (!context.mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1825,6 +2217,12 @@ void showLocalizedDeleteDialog({
   );
 }
 
+Future<void> _pushAutoHideScreen(BuildContext context, Widget screen) async {
+  appSettings.resetAllHiddenAmounts();
+  await Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+  appSettings.resetAllHiddenAmounts();
+}
+
 // ----------------- Pin Lock Screen -----------------
 class PinLockScreen extends StatefulWidget {
   const PinLockScreen({super.key});
@@ -1838,6 +2236,7 @@ class _PinLockScreenState extends State<PinLockScreen> {
 
   void _verifyPin(BuildContext context) {
     if (_pinController.text == appSettings.appPin || appSettings.useNoneLock || !appSettings.usePinLock) {
+      appSettings.resetAllHiddenAmounts();
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(builder: (context) => const MainHomeScreen()),
@@ -3043,7 +3442,7 @@ class AppDrawer extends StatelessWidget {
               title: Text(appSettings.translate('Dashboard Analytics')),
               onTap: () {
                 Navigator.pop(context);
-                Navigator.push(context, MaterialPageRoute(builder: (context) => const DashboardAnalyticsScreen()));
+                _pushAutoHideScreen(context, const DashboardAnalyticsScreen());
               },
             ),
             ListTile(
@@ -3051,7 +3450,7 @@ class AppDrawer extends StatelessWidget {
               title: Text(appSettings.translate('Goals')),
               onTap: () {
                 Navigator.pop(context);
-                Navigator.push(context, MaterialPageRoute(builder: (context) => const SavingsScreen()));
+                _pushAutoHideScreen(context, const SavingsScreen());
               },
             ),
             ListTile(
@@ -3059,7 +3458,7 @@ class AppDrawer extends StatelessWidget {
               title: Text(appSettings.translate('Calculators')),
               onTap: () {
                 Navigator.pop(context);
-                Navigator.push(context, MaterialPageRoute(builder: (context) => const CalculatorsHubScreen()));
+                _pushAutoHideScreen(context, const CalculatorsHubScreen());
               },
             ),
             ListTile(
@@ -3067,7 +3466,7 @@ class AppDrawer extends StatelessWidget {
               title: Text(appSettings.translate('Categories')),
               onTap: () {
                 Navigator.pop(context);
-                Navigator.push(context, MaterialPageRoute(builder: (context) => const CategoriesScreen()));
+                _pushAutoHideScreen(context, const CategoriesScreen());
               },
             ),
             ListTile(
@@ -3075,7 +3474,7 @@ class AppDrawer extends StatelessWidget {
               title: Text(appSettings.translate('Accounts')),
               onTap: () {
                 Navigator.pop(context);
-                Navigator.push(context, MaterialPageRoute(builder: (context) => const AccountsScreen()));
+                _pushAutoHideScreen(context, const AccountsScreen());
               },
             ),
             ListTile(
@@ -3184,7 +3583,11 @@ class _AccountsScreenState extends State<AccountsScreen> {
             Builder(
               builder: (ctx) => IconButton(
                 icon: const Icon(Icons.download),
-                onPressed: () => showStandardDownloadMenu(context, (ctx.findRenderObject() as RenderBox).localToGlobal(Offset.zero)),
+                onPressed: () => showPageDownloadMenu(
+                  context,
+                  (ctx.findRenderObject() as RenderBox).localToGlobal(Offset.zero),
+                  ReportKind.accounts,
+                ),
               ),
             ),
             Builder(
@@ -3368,7 +3771,11 @@ class _BudgetScreenState extends State<BudgetScreen> {
             Builder(
               builder: (ctx) => IconButton(
                 icon: const Icon(Icons.download),
-                onPressed: () => showStandardDownloadMenu(context, (ctx.findRenderObject() as RenderBox).localToGlobal(Offset.zero)),
+                onPressed: () => showPageDownloadMenu(
+                  context,
+                  (ctx.findRenderObject() as RenderBox).localToGlobal(Offset.zero),
+                  ReportKind.budget,
+                ),
               ),
             ),
             Builder(
@@ -3491,7 +3898,11 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
             Builder(
               builder: (ctx) => IconButton(
                 icon: const Icon(Icons.download),
-                onPressed: () => showStandardDownloadMenu(context, (ctx.findRenderObject() as RenderBox).localToGlobal(Offset.zero)),
+                onPressed: () => showPageDownloadMenu(
+                  context,
+                  (ctx.findRenderObject() as RenderBox).localToGlobal(Offset.zero),
+                  ReportKind.categories,
+                ),
               ),
             ),
             Builder(
@@ -3630,7 +4041,11 @@ class _FundShoppingScreenState extends State<FundShoppingScreen> {
             Builder(
               builder: (ctx) => IconButton(
                 icon: const Icon(Icons.download),
-                onPressed: () => showStandardDownloadMenu(context, (ctx.findRenderObject() as RenderBox).localToGlobal(Offset.zero)),
+                onPressed: () => showPageDownloadMenu(
+                  context,
+                  (ctx.findRenderObject() as RenderBox).localToGlobal(Offset.zero),
+                  ReportKind.shopping,
+                ),
               ),
             ),
             Builder(
@@ -3794,7 +4209,11 @@ class _RemindersScreenState extends State<RemindersScreen> {
             Builder(
               builder: (ctx) => IconButton(
                 icon: const Icon(Icons.download),
-                onPressed: () => showStandardDownloadMenu(context, (ctx.findRenderObject() as RenderBox).localToGlobal(Offset.zero)),
+                onPressed: () => showPageDownloadMenu(
+                  context,
+                  (ctx.findRenderObject() as RenderBox).localToGlobal(Offset.zero),
+                  ReportKind.reminders,
+                ),
               ),
             ),
             Builder(
@@ -3953,7 +4372,11 @@ class _RepeatedTransactionsScreenState extends State<RepeatedTransactionsScreen>
             Builder(
               builder: (ctx) => IconButton(
                 icon: const Icon(Icons.download),
-                onPressed: () => showStandardDownloadMenu(context, (ctx.findRenderObject() as RenderBox).localToGlobal(Offset.zero)),
+                onPressed: () => showPageDownloadMenu(
+                  context,
+                  (ctx.findRenderObject() as RenderBox).localToGlobal(Offset.zero),
+                  ReportKind.repeated,
+                ),
               ),
             ),
             Builder(
@@ -4095,7 +4518,11 @@ class _SavingsScreenState extends State<SavingsScreen> {
             Builder(
               builder: (ctx) => IconButton(
                 icon: const Icon(Icons.download),
-                onPressed: () => showStandardDownloadMenu(context, (ctx.findRenderObject() as RenderBox).localToGlobal(Offset.zero)),
+                onPressed: () => showPageDownloadMenu(
+                  context,
+                  (ctx.findRenderObject() as RenderBox).localToGlobal(Offset.zero),
+                  ReportKind.savings,
+                ),
               ),
             ),
             Builder(
@@ -4183,7 +4610,7 @@ class _HomeScreenContentState extends State<HomeScreenContent> {
 
   Widget _buildQuickAccessIcon(BuildContext context, IconData icon, String label, Widget targetScreen) {
     return InkWell(
-      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => targetScreen)),
+      onTap: () => _pushAutoHideScreen(context, targetScreen),
       child: Column(
         children: [
           Container(
@@ -4530,6 +4957,9 @@ class _LoanDebtScreenState extends State<LoanDebtScreen> {
 
   void _showAddEditLoanDialog(BuildContext context, {LoanItem? loan}) {
     String loanType = loan?.type ?? 'Given';
+    String selectedAccount = (loan != null && appSettings.accounts.any((a) => a.name == loan.account))
+        ? loan.account
+        : appSettings.defaultAccountName;
     final TextEditingController nameController = TextEditingController(text: loan?.personName ?? '');
     final TextEditingController amountController = TextEditingController(text: loan != null ? loan.amount.toString() : '');
 
@@ -4540,40 +4970,60 @@ class _LoanDebtScreenState extends State<LoanDebtScreen> {
           builder: (ctx, setStateModal) {
             return AlertDialog(
               title: Text(appSettings.translate(loan == null ? 'Add New Loan / Debt' : 'Edit Loan / Debt')),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: ElevatedButton(
-                          style: ElevatedButton.styleFrom(backgroundColor: loanType == 'Given' ? Colors.green : Theme.of(context).cardColor),
-                          onPressed: () => setStateModal(() => loanType = 'Given'),
-                          child: Text(appSettings.translate('Given'), style: const TextStyle(fontSize: 11)),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(backgroundColor: loanType == 'Given' ? Colors.green : Theme.of(context).cardColor),
+                            onPressed: () => setStateModal(() => loanType = 'Given'),
+                            child: Text(appSettings.translate('Given'), style: const TextStyle(fontSize: 11)),
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: ElevatedButton(
-                          style: ElevatedButton.styleFrom(backgroundColor: loanType == 'Taken' ? Colors.red : Theme.of(context).cardColor),
-                          onPressed: () => setStateModal(() => loanType = 'Taken'),
-                          child: Text(appSettings.translate('Taken'), style: const TextStyle(fontSize: 11)),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(backgroundColor: loanType == 'Taken' ? Colors.red : Theme.of(context).cardColor),
+                            onPressed: () => setStateModal(() => loanType = 'Taken'),
+                            child: Text(appSettings.translate('Taken'), style: const TextStyle(fontSize: 11)),
+                          ),
                         ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      value: selectedAccount,
+                      dropdownColor: Theme.of(context).cardColor,
+                      decoration: InputDecoration(
+                        labelText: appSettings.translate('Select Account'),
+                        border: const OutlineInputBorder(),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: nameController,
-                    decoration: InputDecoration(labelText: appSettings.translate('Person Name'), border: const OutlineInputBorder()),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: amountController,
-                    keyboardType: TextInputType.number,
-                    decoration: InputDecoration(labelText: appSettings.translate('Amount'), border: const OutlineInputBorder()),
-                  ),
-                ],
+                      items: appSettings.accounts
+                          .map((acc) => DropdownMenuItem(
+                                value: acc.name,
+                                child: Text(appSettings.translate(acc.name)),
+                              ))
+                          .toList(),
+                      onChanged: (val) {
+                        if (val != null) setStateModal(() => selectedAccount = val);
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: nameController,
+                      decoration: InputDecoration(labelText: appSettings.translate('Person Name'), border: const OutlineInputBorder()),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: amountController,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(labelText: appSettings.translate('Amount'), border: const OutlineInputBorder()),
+                    ),
+                  ],
+                ),
               ),
               actions: [
                 TextButton(onPressed: () => Navigator.pop(ctx), child: Text(appSettings.translate('Cancel'))),
@@ -4582,15 +5032,22 @@ class _LoanDebtScreenState extends State<LoanDebtScreen> {
                     if (nameController.text.isNotEmpty && amountController.text.isNotEmpty) {
                       double amt = double.tryParse(amountController.text) ?? 0.0;
                       if (loan == null) {
-                        appSettings.addLoan(LoanItem(
+                        appSettings.addLoanWithAccount(LoanItem(
                           id: DateTime.now().millisecondsSinceEpoch.toString(),
                           personName: nameController.text.trim(),
                           amount: amt,
                           type: loanType,
+                          account: selectedAccount,
                           date: DateTime.now(),
                         ));
                       } else {
-                        appSettings.updateLoanById(loan.id, nameController.text.trim(), amt, loanType);
+                        appSettings.updateLoanWithAccount(
+                          loan.id,
+                          nameController.text.trim(),
+                          amt,
+                          loanType,
+                          selectedAccount,
+                        );
                       }
                       Navigator.pop(ctx);
                       setState(() {});
@@ -4635,7 +5092,7 @@ class _LoanDebtScreenState extends State<LoanDebtScreen> {
                 onPressed: () {
                   final RenderBox box = ctx.findRenderObject() as RenderBox;
                   final offset = box.localToGlobal(Offset.zero);
-                  showStandardDownloadMenu(context, offset);
+                  showPageDownloadMenu(context, offset, ReportKind.loan);
                 },
               ),
             ),
@@ -4765,7 +5222,9 @@ class _LoanDebtScreenState extends State<LoanDebtScreen> {
                                 loan.personName,
                                 style: TextStyle(fontWeight: FontWeight.bold, decoration: loan.isPaid ? TextDecoration.lineThrough : null),
                               ),
-                              subtitle: Text('${appSettings.translate(loan.type)} - ${appSettings.formatDateTimeDisplay(loan.date)}'),
+                              subtitle: Text(
+                                '${appSettings.translate(loan.type)} (${appSettings.translate(loan.account)}) - ${appSettings.formatDateTimeDisplay(loan.date)}',
+                              ),
                               trailing: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
@@ -4839,10 +5298,13 @@ class _AllTransactionsScreenState extends State<AllTransactionsScreen> {
         : appSettings.categories[0];
     String selectedAccount = (txn != null && appSettings.accounts.any((a) => a.name == txn.account))
         ? txn.account
-        : appSettings.accounts.firstWhere((acc) => acc.isDefault, orElse: () => appSettings.accounts[0]).name;
+        : appSettings.defaultAccountName;
 
     final TextEditingController amountController = TextEditingController(text: txn != null ? txn.amount.toString() : '');
     final TextEditingController descController = TextEditingController(text: txn?.description ?? '');
+
+    // Dropdown balance stays hidden by default unless user taps the eye icon inside dropdown
+    bool revealDropdownBalances = false;
 
     showModalBottomSheet(
       context: context,
@@ -4885,19 +5347,46 @@ class _AllTransactionsScreenState extends State<AllTransactionsScreen> {
                     const SizedBox(height: 16),
                     DropdownButtonFormField<String>(
                       value: selectedAccount,
+                      isExpanded: true,
                       dropdownColor: Theme.of(context).cardColor,
                       decoration: InputDecoration(labelText: appSettings.translate('Account'), border: const OutlineInputBorder()),
+                      selectedItemBuilder: (context) {
+                        return appSettings.accounts.map((acc) {
+                          // Closed dropdown: show account name only, no balance attached
+                          return Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(appSettings.translate(acc.name), overflow: TextOverflow.ellipsis),
+                          );
+                        }).toList();
+                      },
                       items: appSettings.accounts.map((acc) {
                         double accBal = appSettings.getAccountBalance(acc.name);
+                        final balText = revealDropdownBalances
+                            ? '${appSettings.currency} ${appSettings.localizeNumber(accBal)}'
+                            : '••••••';
                         return DropdownMenuItem(
                           value: acc.name,
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text(appSettings.translate(acc.name)),
-                              Text(
-                                '${appSettings.currency} ${appSettings.localizeNumber(accBal)}',
-                                style: const TextStyle(fontSize: 12, color: Colors.grey),
+                              Expanded(child: Text(appSettings.translate(acc.name), overflow: TextOverflow.ellipsis)),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    balText,
+                                    style: const TextStyle(fontSize: 12, color: Colors.grey),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  GestureDetector(
+                                    onTap: () => setStateModal(() => revealDropdownBalances = !revealDropdownBalances),
+                                    child: Icon(
+                                      revealDropdownBalances ? Icons.visibility : Icons.visibility_off,
+                                      size: 16,
+                                      color: const Color(0xFF10B981),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
@@ -4957,6 +5446,7 @@ class _AllTransactionsScreenState extends State<AllTransactionsScreen> {
                                   amount: amount,
                                   description: descController.text.trim(),
                                   date: txn.date,
+                                  linkedLoanId: txn.linkedLoanId,
                                 ),
                               );
                             }
@@ -5029,7 +5519,7 @@ class _AllTransactionsScreenState extends State<AllTransactionsScreen> {
                 onPressed: () {
                   final RenderBox box = ctx.findRenderObject() as RenderBox;
                   final offset = box.localToGlobal(Offset.zero);
-                  showStandardDownloadMenu(context, offset);
+                  showPageDownloadMenu(context, offset, ReportKind.transactions);
                 },
               ),
             ),
@@ -5203,7 +5693,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 onPressed: () {
                   final RenderBox box = ctx.findRenderObject() as RenderBox;
                   final offset = box.localToGlobal(Offset.zero);
-                  showStandardDownloadMenu(context, offset);
+                  showPageDownloadMenu(context, offset, ReportKind.statement);
                 },
               ),
             ),
@@ -5951,7 +6441,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 leading: const Icon(Icons.lock_outline, color: Color(0xFF10B981)),
                 title: Text(appSettings.translate('Privacy & Security')),
                 trailing: const Icon(Icons.chevron_right, color: Colors.grey),
-                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const PrivacySecurityScreen())),
+                onTap: () => _pushAutoHideScreen(context, const PrivacySecurityScreen()),
               ),
             ),
             const SizedBox(height: 16),
@@ -5963,7 +6453,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 leading: const Icon(Icons.notifications_none, color: Color(0xFF10B981)),
                 title: Text(appSettings.translate('Notification Settings')),
                 trailing: const Icon(Icons.chevron_right, color: Colors.grey),
-                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const NotificationSettingsScreen())),
+                onTap: () => _pushAutoHideScreen(context, const NotificationSettingsScreen()),
               ),
             ),
             const SizedBox(height: 16),
@@ -5973,6 +6463,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 leading: const Icon(Icons.logout, color: Colors.redAccent),
                 title: Text(appSettings.translate('Sign Out'), style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)),
                 onTap: () {
+                  appSettings.resetAllHiddenAmounts();
                   Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => const PinLockScreen()));
                 },
               ),
@@ -6013,7 +6504,10 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
         body: pages[_currentIndex],
         bottomNavigationBar: BottomNavigationBar(
           currentIndex: _currentIndex,
-          onTap: (index) => setState(() => _currentIndex = index),
+          onTap: (index) {
+            appSettings.resetAllHiddenAmounts();
+            setState(() => _currentIndex = index);
+          },
           type: BottomNavigationBarType.fixed,
           selectedItemColor: const Color(0xFF10B981),
           unselectedItemColor: Colors.grey,
