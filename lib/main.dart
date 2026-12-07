@@ -2694,7 +2694,7 @@ class GoalsScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
-                  initialValue: selectedAccount,
+                  value: selectedAccount,
                   decoration: InputDecoration(
                     labelText: appSettings.translate('Select Account'),
                     border: const OutlineInputBorder(),
@@ -2782,13 +2782,11 @@ class CalculatorsScreen extends StatefulWidget {
 class _CalculatorsScreenState extends State<CalculatorsScreen> with SingleTickerProviderStateMixin {
   late TabController _tabController;
 
-  // Standard Calculator State
   String _stdDisplay = '0';
   double? _firstOperand;
   String? _operator;
   bool _shouldResetDisplay = false;
 
-  // EMI Calculator State
   final _loanAmountCtrl = TextEditingController(text: '100000');
   final _interestRateCtrl = TextEditingController(text: '10');
   final _tenureMonthsCtrl = TextEditingController(text: '12');
@@ -2796,13 +2794,11 @@ class _CalculatorsScreenState extends State<CalculatorsScreen> with SingleTicker
   double _totalPayment = 0;
   double _totalInterest = 0;
 
-  // Percentage / Discount State
   final _baseAmtCtrl = TextEditingController(text: '1000');
   final _pctCtrl = TextEditingController(text: '15');
   double _pctResult = 0;
   double _afterDiscount = 0;
 
-  // Zakat / Savings Goal State
   final _wealthCtrl = TextEditingController(text: '200000');
   double _zakatAmount = 0;
 
@@ -4353,7 +4349,7 @@ class _LoanScreenState extends State<LoanScreen> {
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
-                  initialValue: type,
+                  value: type,
                   decoration: InputDecoration(labelText: appSettings.translate('Type'), border: const OutlineInputBorder()),
                   items: [
                     DropdownMenuItem(value: 'Given', child: Text(appSettings.translate('Given'))),
@@ -4365,7 +4361,7 @@ class _LoanScreenState extends State<LoanScreen> {
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
-                  initialValue: selectedAccount,
+                  value: selectedAccount,
                   decoration: InputDecoration(
                     labelText: appSettings.translate('Select Account'),
                     border: const OutlineInputBorder(),
@@ -4933,7 +4929,7 @@ class ProfileScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
-                  initialValue: gender,
+                  value: gender,
                   decoration: InputDecoration(labelText: appSettings.translate('Gender'), border: const OutlineInputBorder()),
                   items: ['Male', 'Female', 'Other']
                       .map((g) => DropdownMenuItem(value: g, child: Text(appSettings.translate(g))))
@@ -5567,7 +5563,7 @@ class AccountsScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
-                  initialValue: type,
+                  value: type,
                   decoration: InputDecoration(labelText: appSettings.translate('Type'), border: const OutlineInputBorder()),
                   items: ['Cash', 'Bank', 'Mobile Banking']
                       .map((t) => DropdownMenuItem(value: t, child: Text(appSettings.translate(t))))
@@ -5750,7 +5746,7 @@ class BudgetScreen extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               DropdownButtonFormField<String>(
-                initialValue: selectedCat,
+                value: selectedCat,
                 decoration: const InputDecoration(labelText: 'Category', border: OutlineInputBorder()),
                 items: appSettings.categories
                     .map((c) => DropdownMenuItem(value: c, child: Text(appSettings.translate(c))))
@@ -6461,7 +6457,7 @@ void showAddTransactionModal(BuildContext context, {TransactionItem? existingTxn
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
-                initialValue: selectedCat,
+                value: selectedCat,
                 decoration: InputDecoration(labelText: appSettings.translate('Categories'), border: const OutlineInputBorder()),
                 items: appSettings.categories.map((c) {
                   final iconOpt = resolveCategoryIcon(c, customKey: appSettings.categoryIconMap[c]);
@@ -6482,7 +6478,7 @@ void showAddTransactionModal(BuildContext context, {TransactionItem? existingTxn
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
-                initialValue: selectedAcc,
+                value: selectedAcc,
                 decoration: InputDecoration(labelText: appSettings.translate('Accounts'), border: const OutlineInputBorder()),
                 items: appSettings.accounts
                     .map((a) => DropdownMenuItem(value: a.name, child: Text(appSettings.translate(a.name))))
@@ -6496,8 +6492,8 @@ void showAddTransactionModal(BuildContext context, {TransactionItem? existingTxn
                 width: double.infinity,
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
                     backgroundColor: txnType == 'Income' ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
                   onPressed: () {
                     final amt = double.tryParse(amountCtrl.text.trim()) ?? 0.0;
