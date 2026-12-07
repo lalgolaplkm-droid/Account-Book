@@ -713,7 +713,6 @@ class AppSettingsNotifier extends ChangeNotifier {
     if (language == 'Bangla') {
       switch (key) {
         case 'Account Book': return 'হিসাবের খাতা';
-        case 'Report': return 'রিপোর্ট';
         case 'Account Book Report': return 'হিসাবের খাতা রিপোর্ট';
         case 'Dashboard Analytics': return 'ড্যাশবোর্ড অ্যানালিটিক্স';
         case 'Categories': return 'ক্যাটাগরি সমূহ';
@@ -740,6 +739,7 @@ class AppSettingsNotifier extends ChangeNotifier {
         case 'Account': return 'হিসাব';
         case 'Loan': return 'লোন';
         case 'Transactions': return 'লেনদেন';
+        case 'Report': return 'রিপোর্ট';
         case 'Profile': return 'প্রোফাইল';
         case 'Grocery': return 'মুদি বাজার';
         case 'Others': return 'অন্যান্য';
@@ -866,7 +866,6 @@ class AppSettingsNotifier extends ChangeNotifier {
     } else if (language == 'Arabic') {
       switch (key) {
         case 'Account Book': return 'دفتر الحسابات';
-        case 'Report': return 'تقرير';
         case 'Account Book Report': return 'تقرير دفتر الحسابات';
         case 'Dashboard Analytics': return 'تحليلات لوحة القيادة';
         case 'Categories': return 'الفئات';
@@ -893,6 +892,7 @@ class AppSettingsNotifier extends ChangeNotifier {
         case 'Account': return 'حساب';
         case 'Loan': return 'قرض';
         case 'Transactions': return 'المعاملات';
+        case 'Report': return 'تقرير';
         case 'Profile': return 'الملف الشخصي';
         case 'Grocery': return 'بقالة';
         case 'Others': return 'أخرى';
@@ -1978,7 +1978,7 @@ _PageReportData _buildPageReportData(ReportKind kind) {
       final expense = appSettings.getTotalExpense();
       final balance = appSettings.getCurrentBalance();
       return _PageReportData(
-        title: appSettings.translate('Report'),
+        title: appSettings.translate('Account Book Report'),
         sectionTitle: appSettings.translate('Transactions'),
         filePrefix: 'Account_Book_Report',
         summaryCards: [
@@ -2303,7 +2303,7 @@ Widget _buildSharedReportPaper(_PageReportData data, String generatedAt) {
 
   return Container(
     width: double.infinity,
-    constraints: const BoxConstraints(minHeight: 560),
+    constraints: const BoxConstraints(minHeight: 580),
     padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(
       color: Colors.white,
@@ -2409,6 +2409,17 @@ Widget _buildSharedReportPaper(_PageReportData data, String generatedAt) {
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 24),
+          Expanded(
+            child: Container(
+              alignment: Alignment.bottomLeft,
+              padding: const EdgeInsets.only(top: 12),
+              child: const Text(
+                'Standard Report Ledger • Full Page Margin & Balance',
+                style: TextStyle(fontSize: 9.5, color: Colors.black38),
+              ),
+            ),
           ),
         ],
       ),
@@ -6656,11 +6667,11 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Image pick failed: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not pick image: $e')));
     }
   }
 
-  void _showImagePickerBottomSheet(BuildContext context) {
+  void _showImagePickerModal(BuildContext context) {
     showModalBottomSheet(
       context: context,
       builder: (ctx) => SafeArea(
@@ -6668,7 +6679,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
           children: [
             ListTile(
               leading: const Icon(Icons.photo_camera, color: Color(0xFF10B981)),
-              title: const Text('Take a Photo (Camera)'),
+              title: const Text('Take Photo with Camera'),
               onTap: () {
                 Navigator.pop(ctx);
                 _pickImage(ImageSource.camera);
@@ -6689,12 +6700,11 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
   }
 
   void _showEditProfileDialog(BuildContext context) {
-    final nameC = TextEditingController(text: appSettings.profileName);
-    final emailC = TextEditingController(text: appSettings.profileEmail);
-    final dobC = TextEditingController(text: appSettings.profileBirthDate);
-    final mobileC = TextEditingController(text: appSettings.profileMobile);
-    String gender = appSettings.profileGender;
-    String tempImgPath = appSettings.profileImagePath;
+    final TextEditingController nameController = TextEditingController(text: appSettings.profileName);
+    final TextEditingController emailController = TextEditingController(text: appSettings.profileEmail);
+    final TextEditingController birthDateController = TextEditingController(text: appSettings.profileBirthDate);
+    final TextEditingController mobileController = TextEditingController(text: appSettings.profileMobile);
+    String selectedGender = appSettings.profileGender;
 
     showDialog(
       context: context,
@@ -6707,49 +6717,56 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    GestureDetector(
-                      onTap: () async {
-                        final XFile? img = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 70);
-                        if (img != null) {
-                          setStateDialog(() => tempImgPath = img.path);
-                        }
-                      },
-                      child: CircleAvatar(
-                        radius: 40,
-                        backgroundColor: const Color(0xFF10B981).withOpacity(0.2),
-                        backgroundImage: tempImgPath.isNotEmpty ? FileImage(File(tempImgPath)) : null,
-                        child: tempImgPath.isEmpty
-                            ? const Icon(Icons.camera_alt, size: 30, color: Color(0xFF10B981))
-                            : null,
-                      ),
+                    TextField(
+                      controller: nameController,
+                      decoration: InputDecoration(labelText: appSettings.translate('Name'), border: const OutlineInputBorder()),
                     ),
                     const SizedBox(height: 12),
-                    TextField(controller: nameC, decoration: InputDecoration(labelText: appSettings.translate('Name'), border: const OutlineInputBorder())),
-                    const SizedBox(height: 10),
-                    TextField(controller: emailC, decoration: InputDecoration(labelText: appSettings.translate('Email'), border: const OutlineInputBorder())),
-                    const SizedBox(height: 10),
+                    TextField(
+                      controller: emailController,
+                      decoration: InputDecoration(labelText: appSettings.translate('Email'), border: const OutlineInputBorder()),
+                    ),
+                    const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
-                      value: gender,
+                      value: selectedGender,
                       dropdownColor: Theme.of(context).cardColor,
                       decoration: InputDecoration(labelText: appSettings.translate('Gender'), border: const OutlineInputBorder()),
                       items: ['Male', 'Female', 'Other']
                           .map((g) => DropdownMenuItem(value: g, child: Text(appSettings.translate(g))))
                           .toList(),
-                      onChanged: (v) {
-                        if (v != null) setStateDialog(() => gender = v);
+                      onChanged: (val) {
+                        if (val != null) setStateDialog(() => selectedGender = val);
                       },
                     ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: dobC,
-                      decoration: InputDecoration(
-                        labelText: appSettings.translate('Birth Date (DD-MM-YYYY)'),
-                        border: const OutlineInputBorder(),
+                    const SizedBox(height: 12),
+                    GestureDetector(
+                      onTap: () async {
+                        DateTime? picked = await showDatePicker(
+                          context: context,
+                          initialDate: DateTime(1995),
+                          firstDate: DateTime(1900),
+                          lastDate: DateTime.now(),
+                          locale: const Locale('en', 'US'),
+                        );
+                        if (picked != null) {
+                          birthDateController.text =
+                              '${picked.day.toString().padLeft(2, '0')}-${picked.month.toString().padLeft(2, '0')}-${picked.year}';
+                        }
+                      },
+                      child: AbsorbPointer(
+                        child: TextField(
+                          controller: birthDateController,
+                          decoration: InputDecoration(
+                            labelText: appSettings.translate('Birth Date (DD-MM-YYYY)'),
+                            border: const OutlineInputBorder(),
+                            suffixIcon: const Icon(Icons.calendar_today, size: 18),
+                          ),
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 12),
                     TextField(
-                      controller: mobileC,
+                      controller: mobileController,
                       keyboardType: TextInputType.phone,
                       decoration: InputDecoration(labelText: appSettings.translate('Mobile Number'), border: const OutlineInputBorder()),
                     ),
@@ -6761,12 +6778,11 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                 ElevatedButton(
                   onPressed: () {
                     appSettings.updateProfile(
-                      name: nameC.text.trim(),
-                      email: emailC.text.trim(),
-                      gender: gender,
-                      birthDate: dobC.text.trim(),
-                      mobile: mobileC.text.trim(),
-                      imagePath: tempImgPath,
+                      name: nameController.text.trim(),
+                      email: emailController.text.trim(),
+                      gender: selectedGender,
+                      birthDate: birthDateController.text.trim(),
+                      mobile: mobileController.text.trim(),
                     );
                     Navigator.pop(ctx);
                     setState(() {});
@@ -6781,157 +6797,127 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     );
   }
 
-  void _showPrivacySecurityDialog(BuildContext context) {
+  void _showPrivacySecurityModal(BuildContext context) {
     bool face = appSettings.useFaceLock;
     bool fingerprint = appSettings.useFingerprint;
     bool none = appSettings.useNoneLock;
     bool pattern = appSettings.usePatternLock;
     bool pin = appSettings.usePinLock;
-    final pinC = TextEditingController(text: appSettings.appPin);
+    final TextEditingController pinController = TextEditingController(text: appSettings.appPin);
 
-    showDialog(
+    showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       builder: (ctx) {
         return StatefulBuilder(
-          builder: (ctx, setStateDialog) {
-            void selectLockMethod(String mode) {
-              if (mode == 'none') {
-                none = true;
-                pin = false;
-                pattern = false;
-                face = false;
-                fingerprint = false;
-              } else if (mode == 'pin') {
-                pin = true;
-                none = false;
-              } else if (mode == 'pattern') {
-                pattern = true;
-                none = false;
-              } else if (mode == 'face') {
-                face = true;
-                none = false;
-              } else if (mode == 'fingerprint') {
-                fingerprint = true;
-                none = false;
-              }
-              if (!pin && !pattern && !face && !fingerprint) {
-                none = true;
-              }
-            }
-
-            return AlertDialog(
-              title: Text(appSettings.translate('Privacy & Security')),
-              content: SingleChildScrollView(
+          builder: (ctx, setStateModal) {
+            return Padding(
+              padding: EdgeInsets.only(left: 20, right: 20, top: 20, bottom: MediaQuery.of(ctx).viewInsets.bottom + 20),
+              child: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      appSettings.translate('Security Options'),
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                    ),
-                    const SizedBox(height: 6),
+                    Text(appSettings.translate('Privacy & Security'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 8),
+                    Text(appSettings.translate('Security Options'), style: const TextStyle(color: Colors.grey, fontSize: 13)),
+                    const SizedBox(height: 8),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       title: Text(appSettings.translate('Face Unlock')),
-                      subtitle: Text(appSettings.translate('Scan & unlock with camera'), style: const TextStyle(fontSize: 11)),
+                      subtitle: Text(appSettings.translate('Scan & unlock with camera'), style: const TextStyle(fontSize: 12)),
                       value: face,
                       activeColor: const Color(0xFF10B981),
-                      onChanged: (v) => setStateDialog(() {
-                        face = v;
-                        if (v) selectLockMethod('face');
-                        if (!face && !fingerprint && !pattern && !pin) none = true;
+                      onChanged: (val) => setStateModal(() {
+                        face = val;
+                        if (val) none = false;
                       }),
                     ),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       title: Text(appSettings.translate('Fingerprint Sensor')),
-                      subtitle: Text(appSettings.translate('Unlock using device fingerprint'), style: const TextStyle(fontSize: 11)),
+                      subtitle: Text(appSettings.translate('Unlock using device fingerprint'), style: const TextStyle(fontSize: 12)),
                       value: fingerprint,
                       activeColor: const Color(0xFF10B981),
-                      onChanged: (v) => setStateDialog(() {
-                        fingerprint = v;
-                        if (v) selectLockMethod('fingerprint');
-                        if (!face && !fingerprint && !pattern && !pin) none = true;
+                      onChanged: (val) => setStateModal(() {
+                        fingerprint = val;
+                        if (val) none = false;
                       }),
                     ),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       title: Text(appSettings.translate('None (No Lock)')),
-                      subtitle: Text(appSettings.translate('Bypass lock screen security'), style: const TextStyle(fontSize: 11)),
+                      subtitle: Text(appSettings.translate('Bypass lock screen security'), style: const TextStyle(fontSize: 12)),
                       value: none,
                       activeColor: const Color(0xFF10B981),
-                      onChanged: (v) => setStateDialog(() {
-                        if (v) {
-                          selectLockMethod('none');
-                        } else {
-                          none = false;
+                      onChanged: (val) => setStateModal(() {
+                        none = val;
+                        if (val) {
+                          face = false;
+                          fingerprint = false;
+                          pattern = false;
+                          pin = false;
                         }
                       }),
                     ),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       title: Text(appSettings.translate('Pattern Lock')),
-                      subtitle: Text(appSettings.translate('Draw a secure pattern shape'), style: const TextStyle(fontSize: 11)),
+                      subtitle: Text(appSettings.translate('Draw a secure pattern shape'), style: const TextStyle(fontSize: 12)),
                       value: pattern,
                       activeColor: const Color(0xFF10B981),
-                      onChanged: (v) => setStateDialog(() {
-                        pattern = v;
-                        if (v) selectLockMethod('pattern');
-                        if (!face && !fingerprint && !pattern && !pin) none = true;
+                      onChanged: (val) => setStateModal(() {
+                        pattern = val;
+                        if (val) none = false;
                       }),
                     ),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       title: Text(appSettings.translate('PIN Code Lock')),
-                      subtitle: Text(appSettings.translate('Use a 4-digit numeric code'), style: const TextStyle(fontSize: 11)),
+                      subtitle: Text(appSettings.translate('Use a 4-digit numeric code'), style: const TextStyle(fontSize: 12)),
                       value: pin,
                       activeColor: const Color(0xFF10B981),
-                      onChanged: (v) => setStateDialog(() {
-                        pin = v;
-                        if (v) selectLockMethod('pin');
-                        if (!face && !fingerprint && !pattern && !pin) none = true;
+                      onChanged: (val) => setStateModal(() {
+                        pin = val;
+                        if (val) none = false;
                       }),
                     ),
-                    const Divider(),
-                    Text(appSettings.translate('Change PIN Code'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                    const Divider(height: 20),
+                    Text(appSettings.translate('Change PIN Code'), style: const TextStyle(fontWeight: FontWeight.bold)),
                     const SizedBox(height: 8),
                     TextField(
-                      controller: pinC,
+                      controller: pinController,
                       keyboardType: TextInputType.number,
                       maxLength: 4,
-                      decoration: InputDecoration(
-                        labelText: appSettings.translate('4-Digit App PIN'),
-                        border: const OutlineInputBorder(),
-                        counterText: '',
+                      decoration: InputDecoration(labelText: appSettings.translate('4-Digit App PIN'), border: const OutlineInputBorder(), counterText: ''),
+                    ),
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: () {
+                          appSettings.updateSecurityToggles(
+                            face: face,
+                            fingerprint: fingerprint,
+                            none: none,
+                            pattern: pattern,
+                            pin: pin,
+                          );
+                          if (pinController.text.length == 4) {
+                            appSettings.updatePin(pinController.text);
+                          }
+                          Navigator.pop(ctx);
+                          setState(() {});
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Security settings & PIN updated')),
+                          );
+                        },
+                        child: Text(appSettings.translate('Save Changes')),
                       ),
                     ),
                   ],
                 ),
               ),
-              actions: [
-                TextButton(onPressed: () => Navigator.pop(ctx), child: Text(appSettings.translate('Cancel'))),
-                ElevatedButton(
-                  onPressed: () {
-                    if (pinC.text.trim().length == 4) {
-                      appSettings.updatePin(pinC.text.trim());
-                    }
-                    appSettings.updateSecurityToggles(
-                      face: face,
-                      fingerprint: fingerprint,
-                      none: none,
-                      pattern: pattern,
-                      pin: pin,
-                    );
-                    Navigator.pop(ctx);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(appSettings.translate('Save Changes'))),
-                    );
-                    setState(() {});
-                  },
-                  child: Text(appSettings.translate('Save Changes')),
-                ),
-              ],
             );
           },
         );
@@ -6939,5 +6925,394 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     );
   }
 
-  void _showNotificationSettingsDialog(BuildContext context) {
-    bool daily
+  void _showNotificationModal(BuildContext context) {
+    bool daily = appSettings.dailyReminder;
+    bool budget = appSettings.budgetAlert;
+    bool loan = appSettings.loanAlert;
+    String sound = appSettings.notificationSound;
+
+    showModalBottomSheet(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setStateModal) {
+            return Padding(
+              padding: const EdgeInsets.all(20),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(appSettings.translate('Notification Settings'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 8),
+                    Text(appSettings.translate('Manage App Alerts & Reminders'), style: const TextStyle(color: Colors.grey, fontSize: 13)),
+                    const SizedBox(height: 8),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(appSettings.translate('Daily Transaction Reminder')),
+                      subtitle: Text(appSettings.translate('Get reminded to record daily expenses'), style: const TextStyle(fontSize: 12)),
+                      value: daily,
+                      activeColor: const Color(0xFF10B981),
+                      onChanged: (val) {
+                        setStateModal(() => daily = val);
+                        appSettings.toggleNotification('daily', val);
+                      },
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(appSettings.translate('Budget Limit Alert')),
+                      subtitle: Text(appSettings.translate('Notify when expenses reach near budget limit'), style: const TextStyle(fontSize: 12)),
+                      value: budget,
+                      activeColor: const Color(0xFF10B981),
+                      onChanged: (val) {
+                        setStateModal(() => budget = val);
+                        appSettings.toggleNotification('budget', val);
+                      },
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(appSettings.translate('Loan Payment Due Alert')),
+                      subtitle: Text(appSettings.translate('Alert on upcoming loan settlement dates'), style: const TextStyle(fontSize: 12)),
+                      value: loan,
+                      activeColor: const Color(0xFF10B981),
+                      onChanged: (val) {
+                        setStateModal(() => loan = val);
+                        appSettings.toggleNotification('loan', val);
+                      },
+                    ),
+                    const Divider(height: 16),
+                    Text(appSettings.translate('Notification Sound & Alert Tone'), style: const TextStyle(fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 8),
+                    DropdownButtonFormField<String>(
+                      value: sound,
+                      dropdownColor: Theme.of(context).cardColor,
+                      decoration: const InputDecoration(border: OutlineInputBorder()),
+                      items: [
+                        DropdownMenuItem(value: 'Default', child: Text(appSettings.translate('Default'))),
+                        DropdownMenuItem(value: 'Chime', child: Text(appSettings.translate('App Chime'))),
+                        DropdownMenuItem(value: 'Device Sound', child: Text(appSettings.translate('Custom from Device Memory'))),
+                      ],
+                      onChanged: (val) {
+                        if (val != null) {
+                          setStateModal(() => sound = val);
+                          appSettings.setNotificationSound(val);
+                        }
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  void _showCurrencyDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Select Currency'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              title: const Text('৳ (BDT)'),
+              onTap: () {
+                appSettings.setCurrency('৳');
+                Navigator.pop(ctx);
+                setState(() {});
+              },
+            ),
+            ListTile(
+              title: const Text('\$ (USD)'),
+              onTap: () {
+                appSettings.setCurrency('\$');
+                Navigator.pop(ctx);
+                setState(() {});
+              },
+            ),
+            ListTile(
+              title: const Text('€ (EUR)'),
+              onTap: () {
+                appSettings.setCurrency('€');
+                Navigator.pop(ctx);
+                setState(() {});
+              },
+            ),
+            ListTile(
+              title: const Text('£ (GBP)'),
+              onTap: () {
+                appSettings.setCurrency('£');
+                Navigator.pop(ctx);
+                setState(() {});
+              },
+            ),
+            ListTile(
+              title: const Text('₹ (INR)'),
+              onTap: () {
+                appSettings.setCurrency('₹');
+                Navigator.pop(ctx);
+                setState(() {});
+              },
+            ),
+            ListTile(
+              title: const Text('ر.س (SAR)'),
+              onTap: () {
+                appSettings.setCurrency('ر.س');
+                Navigator.pop(ctx);
+                setState(() {});
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: appSettings,
+      builder: (context, _) => Scaffold(
+        appBar: AppBar(title: Text(appSettings.translate('Profile & Settings'))),
+        drawer: const AppDrawer(),
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.all(16.0),
+          child: Column(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(color: Theme.of(context).cardColor, borderRadius: BorderRadius.circular(14)),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        Stack(
+                          children: [
+                            CircleAvatar(
+                              radius: 34,
+                              backgroundColor: const Color(0xFF10B981).withOpacity(0.2),
+                              backgroundImage:
+                                  appSettings.profileImagePath.isNotEmpty ? FileImage(File(appSettings.profileImagePath)) : null,
+                              child: appSettings.profileImagePath.isEmpty
+                                  ? const Icon(Icons.person, size: 38, color: Color(0xFF10B981))
+                                  : null,
+                            ),
+                            Positioned(
+                              bottom: 0,
+                              right: 0,
+                              child: GestureDetector(
+                                onTap: () => _showImagePickerModal(context),
+                                child: Container(
+                                  padding: const EdgeInsets.all(5),
+                                  decoration: const BoxDecoration(color: Color(0xFF10B981), shape: BoxShape.circle),
+                                  child: const Icon(Icons.camera_alt, size: 15, color: Colors.white),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(appSettings.profileName, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                              const SizedBox(height: 4),
+                              Text(appSettings.profileEmail, style: const TextStyle(color: Colors.grey, fontSize: 13)),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.edit, color: Color(0xFF10B981)),
+                          onPressed: () => _showEditProfileDialog(context),
+                        ),
+                      ],
+                    ),
+                    const Divider(height: 24),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('${appSettings.translate('Gender')}: ${appSettings.translate(appSettings.profileGender)}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                        Text('${appSettings.translate('DOB')}: ${appSettings.localizeNumber(appSettings.profileBirthDate)}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        Text('${appSettings.translate('Mobile')}: ${appSettings.localizeNumber(appSettings.profileMobile)}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 24),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(appSettings.translate('Preferences'), style: const TextStyle(fontSize: 14, color: Colors.grey, fontWeight: FontWeight.bold)),
+              ),
+              const SizedBox(height: 10),
+              Card(
+                color: Theme.of(context).cardColor,
+                child: Column(
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.language, color: Color(0xFF10B981)),
+                      title: Text(appSettings.translate('Language')),
+                      trailing: Text(appSettings.language, style: const TextStyle(color: Color(0xFF10B981), fontWeight: FontWeight.bold)),
+                      onTap: () => showLanguageSelectionDialog(context, onChanged: () => setState(() {})),
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.attach_money, color: Colors.amber),
+                      title: const Text('Currency'),
+                      trailing: Text(appSettings.currency, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                      onTap: () => _showCurrencyDialog(context),
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.brightness_6, color: Color(0xFF10B981)),
+                      title: Text(appSettings.translate('Theme')),
+                      trailing: Text(
+                        appSettings.themeMode == ThemeMode.dark
+                            ? 'Dark'
+                            : (appSettings.themeMode == ThemeMode.light ? 'Light' : 'System'),
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      onTap: () {
+                        showDialog(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            title: Text(appSettings.translate('Theme')),
+                            content: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                RadioListTile<ThemeMode>(
+                                  title: const Text('Dark'),
+                                  value: ThemeMode.dark,
+                                  groupValue: appSettings.themeMode,
+                                  activeColor: const Color(0xFF10B981),
+                                  onChanged: (val) {
+                                    if (val != null) {
+                                      appSettings.setTheme(val);
+                                      Navigator.pop(ctx);
+                                      setState(() {});
+                                    }
+                                  },
+                                ),
+                                RadioListTile<ThemeMode>(
+                                  title: const Text('Light'),
+                                  value: ThemeMode.light,
+                                  groupValue: appSettings.themeMode,
+                                  activeColor: const Color(0xFF10B981),
+                                  onChanged: (val) {
+                                    if (val != null) {
+                                      appSettings.setTheme(val);
+                                      Navigator.pop(ctx);
+                                      setState(() {});
+                                    }
+                                  },
+                                ),
+                                RadioListTile<ThemeMode>(
+                                  title: Text(appSettings.translate('System Default')),
+                                  value: ThemeMode.system,
+                                  groupValue: appSettings.themeMode,
+                                  activeColor: const Color(0xFF10B981),
+                                  onChanged: (val) {
+                                    if (val != null) {
+                                      appSettings.setTheme(val);
+                                      Navigator.pop(ctx);
+                                      setState(() {});
+                                    }
+                                  },
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.security, color: Colors.blue),
+                      title: Text(appSettings.translate('Privacy & Security')),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => _showPrivacySecurityModal(context),
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.notifications, color: Colors.purple),
+                      title: Text(appSettings.translate('Notification Settings')),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => _showNotificationModal(context),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 24),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(backgroundColor: Colors.red.shade600, padding: const EdgeInsets.symmetric(vertical: 14)),
+                  icon: const Icon(Icons.logout, color: Colors.white),
+                  label: Text(appSettings.translate('Sign Out'), style: const TextStyle(color: Colors.white)),
+                  onPressed: () {
+                    appSettings.resetAllHiddenAmounts();
+                    Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => const PinLockScreen()));
+                  },
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(appSettings.translate('Version 1.0.0'), style: const TextStyle(color: Colors.grey, fontSize: 12)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ----------------- Main Home Screen (Bottom Navigation) -----------------
+class MainHomeScreen extends StatefulWidget {
+  const MainHomeScreen({super.key});
+
+  @override
+  State<MainHomeScreen> createState() => _MainHomeScreenState();
+}
+
+class _MainHomeScreenState extends State<MainHomeScreen> {
+  int _currentIndex = 0;
+
+  final List<Widget> _screens = const [
+    HomeScreenContent(),
+    LoanDebtScreen(),
+    AllTransactionsScreen(),
+    ReportsScreen(),
+    ProfileSettingsScreen(),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: appSettings,
+      builder: (context, _) => Scaffold(
+        body: _screens[_currentIndex],
+        bottomNavigationBar: BottomNavigationBar(
+          currentIndex: _currentIndex,
+          type: BottomNavigationBarType.fixed,
+          selectedItemColor: const Color(0xFF10B981),
+          unselectedItemColor: Colors.grey,
+          onTap: (index) {
+            appSettings.resetAllHiddenAmounts();
+            setState(() => _currentIndex = index);
+          },
+          items: [
+            BottomNavigationBarItem(icon: const Icon(Icons.home), label: appSettings.translate('Account')),
+            BottomNavigationBarItem(icon: const Icon(Icons.account_balance_wallet), label: appSettings.translate('Loan')),
+            BottomNavigationBarItem(icon: const Icon(Icons.swap_horiz), label: appSettings.translate('Transactions')),
+            BottomNavigationBarItem(icon: const Icon(Icons.pie_chart), label: appSettings.translate('Report')),
+            BottomNavigationBarItem(icon: const Icon(Icons.person), label: appSettings.translate('Profile')),
+          ],
+        ),
+      ),
+    );
+  }
+}
