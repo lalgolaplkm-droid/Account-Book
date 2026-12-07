@@ -75,7 +75,7 @@ class LoanItem {
   final String id;
   String personName;
   double amount;
-  String type; // 'Given' or 'Taken'
+  String type;
   String account;
   DateTime date;
   bool isPaid;
@@ -282,7 +282,6 @@ class AppSettingsNotifier extends ChangeNotifier {
   bool loanAlert = true;
   String notificationSound = 'Default';
 
-  // Global Auto-Hide: Default true (hidden) for every screen; auto-resets when navigating/returning
   final Map<String, bool> _screenHiddenMap = {};
 
   bool isScreenHidden(String screenKey) => _screenHiddenMap[screenKey] ?? true;
@@ -1001,7 +1000,6 @@ class AppSettingsNotifier extends ChangeNotifier {
 
   void addLoanWithAccount(LoanItem loan) {
     loans.insert(0, loan);
-    // Given -> money goes out from selected account (Expense); Taken -> money comes into selected account (Income)
     final txnType = loan.type == 'Given' ? 'Expense' : 'Income';
     final labelType = loan.type == 'Given' ? 'Loan Given' : 'Loan Taken';
     transactions.insert(
@@ -1524,10 +1522,12 @@ class AccountBookApp extends StatelessWidget {
 const MethodChannel _fileChannel = MethodChannel('com.accountbook/open_file');
 const MethodChannel _printChannel = MethodChannel('com.accountbook/print');
 
+typedef SummaryCardEntry = Map<String, String>;
+
 class _PageReportData {
   final String title;
   final String sectionTitle;
-  final List> summaryCards;
+  final List<SummaryCardEntry> summaryCards;
   final List<String> headers;
   final List<List<String>> rows;
   final String filePrefix;
@@ -4396,50 +4396,52 @@ class _RepeatedTransactionsScreenState extends State<RepeatedTransactionsScreen>
         ),
         body: Padding(
           padding: const EdgeInsets.all(16.0),
-          child: ListView.builder(
-            itemCount: appSettings.repeatedTransactions.length,
-            itemBuilder: (context, index) {
-              final rep = appSettings.repeatedTransactions[index];
+          child: appSettings.repeatedTransactions.isEmpty
+              ? const Center(child: Text('No repeated transactions found', style: TextStyle(color: Colors.grey)))
+              : ListView.builder(
+                  itemCount: appSettings.repeatedTransactions.length,
+                  itemBuilder: (context, index) {
+                    final rep = appSettings.repeatedTransactions[index];
 
-              return Card(
-                color: Theme.of(context).cardColor,
-                margin: const EdgeInsets.only(bottom: 8),
-                child: ListTile(
-                  leading: const Icon(Icons.repeat, color: Color(0xFF10B981)),
-                  title: Text(appSettings.translate(rep.title)),
-                  subtitle: Text('Day ${appSettings.localizeNumber(rep.frequency)} of every month'),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        appSettings.formatAmount(rep.amount, screenKey, prefix: '$curr '),
-                        style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF10B981)),
+                    return Card(
+                      color: Theme.of(context).cardColor,
+                      margin: const EdgeInsets.only(bottom: 8),
+                      child: ListTile(
+                        leading: const Icon(Icons.repeat, color: Color(0xFF10B981)),
+                        title: Text(appSettings.translate(rep.title)),
+                        subtitle: Text('Day ${appSettings.localizeNumber(rep.frequency)} of every month'),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              appSettings.formatAmount(rep.amount, screenKey, prefix: '$curr '),
+                              style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF10B981)),
+                            ),
+                            const SizedBox(width: 8),
+                            IconButton(
+                              icon: const Icon(Icons.edit, color: Colors.blueAccent, size: 20),
+                              onPressed: () => _showAddRepeatedDialog(index: index, repeated: rep),
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.delete, color: Colors.redAccent, size: 20),
+                              onPressed: () {
+                                showLocalizedDeleteDialog(
+                                  context: context,
+                                  isImportant: false,
+                                  itemName: rep.title,
+                                  onDeleteConfirmed: () {
+                                    appSettings.removeRepeatedTransaction(index);
+                                    setState(() {});
+                                  },
+                                );
+                              },
+                            ),
+                          ],
+                        ),
                       ),
-                      const SizedBox(width: 8),
-                      IconButton(
-                        icon: const Icon(Icons.edit, color: Colors.blueAccent, size: 20),
-                        onPressed: () => _showAddRepeatedDialog(index: index, repeated: rep),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.delete, color: Colors.redAccent, size: 20),
-                        onPressed: () {
-                          showLocalizedDeleteDialog(
-                            context: context,
-                            isImportant: false,
-                            itemName: rep.title,
-                            onDeleteConfirmed: () {
-                              appSettings.removeRepeatedTransaction(index);
-                              setState(() {});
-                            },
-                          );
-                        },
-                      ),
-                    ],
-                  ),
+                    );
+                  },
                 ),
-              );
-            },
-          ),
         ),
         floatingActionButton: FloatingActionButton(
           backgroundColor: const Color(0xFF10B981),
@@ -5303,7 +5305,6 @@ class _AllTransactionsScreenState extends State<AllTransactionsScreen> {
     final TextEditingController amountController = TextEditingController(text: txn != null ? txn.amount.toString() : '');
     final TextEditingController descController = TextEditingController(text: txn?.description ?? '');
 
-    // Dropdown balance stays hidden by default unless user taps the eye icon inside dropdown
     bool revealDropdownBalances = false;
 
     showModalBottomSheet(
@@ -5352,7 +5353,6 @@ class _AllTransactionsScreenState extends State<AllTransactionsScreen> {
                       decoration: InputDecoration(labelText: appSettings.translate('Account'), border: const OutlineInputBorder()),
                       selectedItemBuilder: (context) {
                         return appSettings.accounts.map((acc) {
-                          // Closed dropdown: show account name only, no balance attached
                           return Align(
                             alignment: Alignment.centerLeft,
                             child: Text(appSettings.translate(acc.name), overflow: TextOverflow.ellipsis),
