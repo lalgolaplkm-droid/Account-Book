@@ -262,10 +262,11 @@ class AppSettingsNotifier extends ChangeNotifier {
 
   final Map<String, bool> _screenHiddenMap = {};
 
-  bool isScreenHidden(String screenKey) => _screenHiddenMap[screenKey] ?? false;
+  bool isScreenHidden(String screenKey) => _screenHiddenMap[screenKey] ?? true;
 
   void toggleScreenHide(String screenKey) {
-    _screenHiddenMap[screenKey] = !isScreenHidden(screenKey);
+    final current = _screenHiddenMap[screenKey] ?? true;
+    _screenHiddenMap[screenKey] = !current;
     notifyListeners();
   }
 
@@ -497,6 +498,17 @@ class AppSettingsNotifier extends ChangeNotifier {
       str = str.replaceAll(englishDigits[i], banglaDigits[i]);
     }
     return str;
+  }
+
+  String formatDateTimeDisplay(DateTime dt) {
+    final datePart =
+        '${dt.year.toString().padLeft(4, '0')}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
+    int hour12 = dt.hour % 12;
+    if (hour12 == 0) hour12 = 12;
+    final period = dt.hour >= 12 ? 'PM' : 'AM';
+    final timePart =
+        '${hour12.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')} $period';
+    return localizeNumber('$datePart $timePart');
   }
 
   String getLocalizedMonth(int monthIndex) {
@@ -1423,67 +1435,99 @@ Future<File> _saveReportFile({required String ext, required String content}) asy
   return file;
 }
 
+String _sanitizePdfText(String input) {
+  final asciiOnly = input.replaceAll(RegExp(r'[^\x20-\x7E]'), ' ');
+  return asciiOnly.replaceAll('\\', '\\\\').replaceAll('(', '\\(').replaceAll(')', '\\)');
+}
+
+Future<File> _saveRealPdfReport() async {
+  Directory targetDir = Directory('/storage/emulated/0/Download');
+  if (!await targetDir.exists()) {
+    targetDir = Directory.systemTemp;
+  }
+
+  final now = DateTime.now();
+  final generatedText = appSettings.formatDateTimeDisplay(now);
+  final lines = <String>[
+    'Account Book - Financial Statement',
+    'Holder: ${appSettings.profileName} | Report Generated: $generatedText',
+    'Income: ${appSettings.getTotalIncome()} ${appSettings.currency} | Expense: ${appSettings.getTotalExpense()} ${appSettings.currency} | Balance: ${appSettings.getCurrentBalance()} ${appSettings.currency}',
+    '----------------------------------------------------------------',
+    ...appSettings.transactions.map((t) {
+      final txnTime = appSettings.formatDateTimeDisplay(t.date);
+      final desc = t.description.isEmpty ? t.category : '${t.category} - ${t.description}';
+      return '$txnTime | ${t.type} | $desc | ${t.amount.toStringAsFixed(2)} ${appSettings.currency}';
+    }),
+  ];
+
+  final streamBuf = StringBuffer();
+  streamBuf.writeln('BT');
+  streamBuf.writeln('/F1 10 Tf');
+  double y = 780;
+  for (final rawLine in lines) {
+    if (y < 50) break;
+    final safe = _sanitizePdfText(rawLine);
+    streamBuf.writeln('1 0 0 1 40 ${y.toStringAsFixed(1)} Tm ($safe) Tj');
+    y -= 16;
+  }
+  streamBuf.writeln('ET');
+  final contentStream = streamBuf.toString();
+  final streamLen = latin1.encode(contentStream).length;
+
+  final obj1 = '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n';
+  final obj2 = '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n';
+  final obj3 =
+      '3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>\nendobj\n';
+  final obj4 = '4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n';
+  final obj5 = '5 0 obj\n<< /Length $streamLen >>\nstream\n$contentStream\nendstream\nendobj\n';
+
+  final pdfBuf = StringBuffer();
+  pdfBuf.write('%PDF-1.4\n');
+  final offsets = <int>[0];
+
+  for (final obj in [obj1, obj2, obj3, obj4, obj5]) {
+    offsets.add(latin1.encode(pdfBuf.toString()).length);
+    pdfBuf.write(obj);
+  }
+
+  final xrefOffset = latin1.encode(pdfBuf.toString()).length;
+  pdfBuf.writeln('xref');
+  pdfBuf.writeln('0 ${offsets.length}');
+  pdfBuf.writeln('0000000000 65535 f ');
+  for (int i = 1; i < offsets.length; i++) {
+    pdfBuf.writeln('${offsets[i].toString().padLeft(10, '0')} 00000 n ');
+  }
+  pdfBuf.writeln('trailer\n<< /Size ${offsets.length} /Root 1 0 R >>');
+  pdfBuf.writeln('startxref');
+  pdfBuf.writeln('$xrefOffset');
+  pdfBuf.writeln('%%EOF');
+
+  final timestamp = now.millisecondsSinceEpoch;
+  final file = File('${targetDir.path}/AccountBook_Report_$timestamp.pdf');
+  await file.writeAsBytes(latin1.encode(pdfBuf.toString()), flush: true);
+  return file;
+}
+
 String _buildCsvReport() {
   final buffer = StringBuffer();
-  buffer.writeln('Type,Account,Category,Amount,Description,Date');
+  buffer.writeln('Transaction Date & Time,Type,Account,Category,Amount,Description');
   for (final t in appSettings.transactions) {
     final cleanDesc = t.description.replaceAll(',', ' ').replaceAll('\n', ' ');
-    buffer.writeln('${t.type},${t.account},${t.category},${t.amount},$cleanDesc,${t.date.toIso8601String().substring(0, 16)}');
+    final txnDateTime = appSettings.formatDateTimeDisplay(t.date).replaceAll(',', ' ');
+    buffer.writeln('$txnDateTime,${t.type},${t.account},${t.category},${t.amount},$cleanDesc');
   }
   buffer.writeln('');
   buffer.writeln('Summary,Total Income,${appSettings.getTotalIncome()}');
   buffer.writeln('Summary,Total Expense,${appSettings.getTotalExpense()}');
   buffer.writeln('Summary,${appSettings.translate('Current Balance')},${appSettings.getCurrentBalance()}');
+  buffer.writeln('Report Generated At,${appSettings.formatDateTimeDisplay(DateTime.now()).replaceAll(',', ' ')}');
   return buffer.toString();
 }
 
-String _buildPrintableHtmlReport() {
-  final rows = appSettings.transactions
-      .map(
-        (t) =>
-            '<tr><td>${t.date.toIso8601String().substring(0, 10)}</td><td>${t.type}</td><td>${t.category}</td><td>${t.account}</td><td>${t.description}</td><td style="text-align:right;">${t.amount.toStringAsFixed(2)} ${appSettings.currency}</td></tr>',
-      )
-      .join();
-
-  return '''
-<!DOCTYPE html>
-<html>
-<head>
-<meta charset="utf-8">
-<title>${appSettings.getAppTitle()} - Financial Report</title>
-<style>
-  body { font-family: Arial, sans-serif; padding: 24px; color: #111827; background: #ffffff; }
-  h1 { margin: 0 0 4px 0; font-size: 22px; }
-  .meta { color: #4b5563; font-size: 12px; margin-bottom: 16px; }
-  .summary { display: flex; gap: 16px; margin-bottom: 20px; }
-  .box { flex: 1; border: 1px solid #d1d5db; padding: 12px; border-radius: 6px; }
-  table { width: 100%; border-collapse: collapse; font-size: 12px; }
-  th, td { border: 1px solid #d1d5db; padding: 8px; text-align: left; }
-  th { background: #f3f4f6; }
-</style>
-</head>
-<body>
-  <h1>${appSettings.getAppTitle()} - Financial Statement</h1>
-  <div class="meta">User: ${appSettings.profileName} | Generated: ${DateTime.now().toString().substring(0, 16)}</div>
-  <div class="summary">
-    <div class="box"><strong>Income:</strong> ${appSettings.getTotalIncome()} ${appSettings.currency}</div>
-    <div class="box"><strong>Expense:</strong> ${appSettings.getTotalExpense()} ${appSettings.currency}</div>
-    <div class="box"><strong>${appSettings.translate('Current Balance')}:</strong> ${appSettings.getCurrentBalance()} ${appSettings.currency}</div>
-  </div>
-  <table>
-    <thead>
-      <tr><th>Date</th><th>Type</th><th>Category</th><th>Account</th><th>Description</th><th>Amount</th></tr>
-    </thead>
-    <tbody>$rows</tbody>
-  </table>
-</body>
-</html>
-''';
-}
-
-void _openA4ReportPreview(BuildContext context, {String pageSizeLabel = 'A4'}) {
+void _openA4ReportPreview(BuildContext context) {
   final txns = appSettings.getFilteredTransactions();
   final curr = appSettings.currency;
+  final generatedAt = appSettings.formatDateTimeDisplay(DateTime.now());
 
   showDialog(
     context: context,
@@ -1499,9 +1543,9 @@ void _openA4ReportPreview(BuildContext context, {String pageSizeLabel = 'A4'}) {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'Report Preview ($pageSizeLabel Paper)',
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+                  const Text(
+                    'Report Preview',
+                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
                   ),
                   IconButton(
                     icon: const Icon(Icons.close, color: Colors.white),
@@ -1527,30 +1571,22 @@ void _openA4ReportPreview(BuildContext context, {String pageSizeLabel = 'A4'}) {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  appSettings.getAppTitle(),
-                                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.black),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  'Account Holder: ${appSettings.profileName}',
-                                  style: const TextStyle(fontSize: 11, color: Colors.black54),
-                                ),
-                              ],
+                            Text(
+                              appSettings.getAppTitle(),
+                              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.black),
                             ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                              decoration: BoxDecoration(
-                                border: Border.all(color: Colors.black38),
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: Text(pageSizeLabel, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11)),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Account Holder: ${appSettings.profileName}',
+                              style: const TextStyle(fontSize: 11, color: Colors.black54),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Generated: $generatedAt',
+                              style: const TextStyle(fontSize: 10, color: Colors.black45),
                             ),
                           ],
                         ),
@@ -1609,16 +1645,16 @@ void _openA4ReportPreview(BuildContext context, {String pageSizeLabel = 'A4'}) {
                         Table(
                           border: TableBorder.all(color: Colors.black26, width: 0.8),
                           columnWidths: const {
-                            0: FlexColumnWidth(1.5),
+                            0: FlexColumnWidth(1.8),
                             1: FlexColumnWidth(2),
-                            2: FlexColumnWidth(1.3),
+                            2: FlexColumnWidth(1.1),
                             3: FlexColumnWidth(1.5),
                           },
                           children: [
                             const TableRow(
                               decoration: BoxDecoration(color: Color(0xFFF3F4F6)),
                               children: [
-                                Padding(padding: EdgeInsets.all(6), child: Text('Date', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11))),
+                                Padding(padding: EdgeInsets.all(6), child: Text('Date & Time', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11))),
                                 Padding(padding: EdgeInsets.all(6), child: Text('Category / Note', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11))),
                                 Padding(padding: EdgeInsets.all(6), child: Text('Type', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11))),
                                 Padding(padding: EdgeInsets.all(6), child: Text('Amount', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11), textAlign: TextAlign.right)),
@@ -1627,8 +1663,8 @@ void _openA4ReportPreview(BuildContext context, {String pageSizeLabel = 'A4'}) {
                             ...txns.map(
                               (t) => TableRow(
                                 children: [
-                                  Padding(padding: const EdgeInsets.all(6), child: Text(appSettings.localizeNumber(t.date.toString().substring(0, 10)), style: const TextStyle(fontSize: 10))),
-                                  Padding(padding: const EdgeInsets.all(6), child: Text('${appSettings.translate(t.category)}${t.description.isNotEmpty ? ' - ${t.description}' : ''}', style: const TextStyle(fontSize: 10))),
+                                  Padding(padding: const EdgeInsets.all(6), child: Text(appSettings.formatDateTimeDisplay(t.date), style: const TextStyle(fontSize: 10))),
+                                  Padding(padding: const EdgeInsets.all(6), child: Text('${appSettings.translate(t.category)}${t.description.isNotEmpty ? ' - ${appSettings.translate(t.description)}' : ''}', style: const TextStyle(fontSize: 10))),
                                   Padding(padding: const EdgeInsets.all(6), child: Text(t.type, style: const TextStyle(fontSize: 10))),
                                   Padding(
                                     padding: const EdgeInsets.all(6),
@@ -1658,8 +1694,8 @@ void _openA4ReportPreview(BuildContext context, {String pageSizeLabel = 'A4'}) {
 
 void showStandardDownloadMenu(BuildContext context, Offset offset) {
   String lang = appSettings.language;
-  String previewText = lang == 'Bangla' ? 'প্রিভিউ (A4 পেপার)' : (lang == 'Arabic' ? 'معاينة A4' : 'Preview (A4 Paper)');
-  String pdfText = lang == 'Bangla' ? 'রিপোর্ট ফাইল সেভ করুন' : (lang == 'Arabic' ? 'حفظ ملف التقرير' : 'Save Printable Report');
+  String previewText = lang == 'Bangla' ? 'প্রিভিউ' : (lang == 'Arabic' ? 'معاينة' : 'Preview');
+  String pdfText = lang == 'Bangla' ? 'পিডিএফ (PDF) ডাউনলোড' : (lang == 'Arabic' ? 'تحميل PDF' : 'Download PDF');
   String excelText = lang == 'Bangla' ? 'এক্সেল (CSV) ডাউনলোড' : (lang == 'Arabic' ? 'تحميل Excel (CSV)' : 'Download Excel (CSV)');
 
   showMenu(
@@ -1700,7 +1736,7 @@ void showStandardDownloadMenu(BuildContext context, Offset offset) {
   ).then((value) async {
     if (value == null || !context.mounted) return;
     if (value == 'preview') {
-      _openA4ReportPreview(context, pageSizeLabel: 'A4');
+      _openA4ReportPreview(context);
     } else if (value == 'excel') {
       try {
         final file = await _saveReportFile(ext: 'csv', content: _buildCsvReport());
@@ -1716,15 +1752,15 @@ void showStandardDownloadMenu(BuildContext context, Offset offset) {
       }
     } else if (value == 'pdf') {
       try {
-        final file = await _saveReportFile(ext: 'html', content: _buildPrintableHtmlReport());
+        final file = await _saveRealPdfReport();
         if (!context.mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Printable A4 Report saved: ${file.path}')),
+          SnackBar(content: Text('PDF saved: ${file.path}')),
         );
       } catch (e) {
         if (!context.mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Export failed: $e')),
+          SnackBar(content: Text('PDF export failed: $e')),
         );
       }
     }
@@ -1983,10 +2019,6 @@ class _PinLockScreenState extends State<PinLockScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final String defaultPinNotice = appSettings.language == 'Bangla'
-        ? 'ডিফল্ট পিন: ${appSettings.localizeNumber('1234')}'
-        : (appSettings.language == 'Arabic' ? 'الرمز الافتراضي: 1234' : 'Default PIN: 1234');
-
     return AnimatedBuilder(
       animation: appSettings,
       builder: (context, _) => Scaffold(
@@ -2057,19 +2089,7 @@ class _PinLockScreenState extends State<PinLockScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 14),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF1E293B),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      defaultPinNotice,
-                      style: const TextStyle(color: Colors.amber, fontSize: 12, fontWeight: FontWeight.w500),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 28),
                   SizedBox(
                     width: double.infinity,
                     child: ElevatedButton(
@@ -4477,7 +4497,7 @@ class _HomeScreenContentState extends State<HomeScreenContent> {
                                 child: Icon(isIncome ? Icons.add : Icons.remove, color: isIncome ? Colors.green : Colors.red),
                               ),
                               title: Text('${appSettings.translate(txn.category)} (${appSettings.translate(txn.account)})'),
-                              subtitle: Text('${appSettings.translate(txn.description)}\n${appSettings.localizeNumber(txn.date.toString().substring(0, 16))}'),
+                              subtitle: Text('${appSettings.translate(txn.description)}\n${appSettings.formatDateTimeDisplay(txn.date)}'),
                               isThreeLine: true,
                               trailing: Text(
                                 appSettings.formatAmount(txn.amount, screenKey, prefix: '${isIncome ? '+' : '-'} $curr '),
@@ -4745,7 +4765,7 @@ class _LoanDebtScreenState extends State<LoanDebtScreen> {
                                 loan.personName,
                                 style: TextStyle(fontWeight: FontWeight.bold, decoration: loan.isPaid ? TextDecoration.lineThrough : null),
                               ),
-                              subtitle: Text('${appSettings.translate(loan.type)} - ${appSettings.localizeNumber(loan.date.toString().substring(0, 10))}'),
+                              subtitle: Text('${appSettings.translate(loan.type)} - ${appSettings.formatDateTimeDisplay(loan.date)}'),
                               trailing: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
@@ -5081,7 +5101,7 @@ class _AllTransactionsScreenState extends State<AllTransactionsScreen> {
                                 '${appSettings.translate(txn.category)} (${appSettings.translate(txn.account)})',
                                 style: const TextStyle(fontWeight: FontWeight.bold),
                               ),
-                              subtitle: Text('${appSettings.translate(txn.description)}\n${appSettings.localizeNumber(txn.date.toString().substring(0, 16))}'),
+                              subtitle: Text('${appSettings.translate(txn.description)}\n${appSettings.formatDateTimeDisplay(txn.date)}'),
                               isThreeLine: true,
                               trailing: Row(
                                 mainAxisSize: MainAxisSize.min,
